@@ -16,3 +16,8 @@ opencode.jsonc
 .sccache/
 .pnpm_cache/
 .pnpm_store/
+
+# AUR 打包产物与本地临时文件
+.SRCINFO
+.Trash-0/
+package.json.tmp
