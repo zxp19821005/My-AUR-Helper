@@ -379,9 +379,48 @@ CSP 设置为 `null`，Webview 无内容安全策略保护。
 
 ---
 
-## 待处理项（依赖层面的中等漏洞）
+## 依赖漏洞审计（2026-11-30 复查）
 
-GitHub Dependabot 提示仓库存在 1 个 moderate 级依赖漏洞（前端，需升级 vite 至 6.x 方可修复；属开发服务器相关问题，不影响生产构建）。相关 3 个前端漏洞已在 2026-07-14 审计中记录，建议在后续开发周期评估 vite 6.x 升级兼容性后再处理。
+GitHub Dependabot 报告仓库存在 **9 个依赖漏洞（4 high / 4 moderate / 1 low）**。用 GitHub Advisory Database 按 lockfile 实际安装版本做版本范围精确匹配，结果与告警 100% 一致。全部通过**依赖升级**消除，未替换任何组件。
+
+### 漏洞清单
+
+| 级别 | 包（原版本） | GHSA / CVE | 问题 | 修复版本 |
+|------|--------------|-----------|------|----------|
+| High | vite@7.3.6（直接依赖） | GHSA-587h-7wmj-h5pm / CVE-2026-112942 | launch-editor 在 Windows 上 `fs.existsSync()` 存在性检查可绕过 | ≥7.3.7 |
+| High | @vue/server-renderer@3.5.39（传递） | GHSA-g2v6-rqmx-r4w6 | 属性名黑名单缺少 CR，导致 XSS | ≥3.5.42 |
+| High | nanoid@3.3.17（传递） | GHSA-2v37-7h3g-55p8 / CVE-2026-67213 | 自定义生成器在 size=0 时无限循环 | ≥3.3.18 |
+| High | source-map-js@1.2.1（传递） | GHSA-68fv-2mgg-jv7q / CVE-2026-93749 | 索引 source-map 偏移造成事件循环 DoS | ≥1.2.2 |
+| Moderate | vite@7.3.6（直接依赖） | GHSA-rq7h-c2jc-7f22 / CVE-2026-112946 | 非 Windows 下项目路径匹配系统路径时，`server.fs.allow` 目录外文件可被提供 | ≥7.3.7 |
+| Moderate | vite@7.3.6（直接依赖） | GHSA-r825-w8mm-5pxw / CVE-2026-112944 | launch-editor 编辑器 CLI 标志误解释，部分编辑器可致任意命令执行 | ≥7.3.7 |
+| Moderate | vite@7.3.6（直接依赖） | GHSA-698v-4r3x-3vcv / CVE-2026-112943 | Windows 下 `escapeCmdArgs()` 遗漏 `%` 转义 | ≥7.3.7 |
+| Moderate | glib@0.18.5（传递 / Rust） | GHSA-wrw7-89jp-8q8g | `glib::VariantStrIter` 的 Iterator/DoubleEndedIterator 实现 unsoundness | ≥0.20.0 |
+| Low | vite@7.3.6（直接依赖） | GHSA-9jrq-w75r-8gcw / CVE-2026-112945 | 通过 Vite 自定义中间件跨源执行脚本 | ≥7.3.7 |
+
+### 修复措施
+
+| 生态 | 改动 | 消除的漏洞 |
+|------|------|-----------|
+| 前端 | `pnpm update vite vue`：vite 7.3.6→7.3.8、vue 3.5.39→3.5.46 | vite 独占的 5 个 + @vue/server-renderer XSS |
+| 前端 | vite 7.3.8 依赖 postcss ^8.5.6 → postcss 8.5.34 → nanoid ^3.3.20、source-map-js ^1.2.4 | nanoid、source-map-js 两个 DoS |
+| 前端 | `pnpm-workspace.yaml` overrides `nanoid` 3.3.17→3.3.20（历史钉死是升级阻断根因） | 确保 nanoid 真正升到安全版 |
+| Rust | `cargo update`：tauri 2.11.5→2.13.0（gtk 0.19 → glib 0.22.11） | glib unsoundness |
+
+额外更新：`webkit2gtk` 2→3、`wry` 0.55→0.58、`tauri-build` 2.6→2.8、`tauri-plugin-shell` 2.3→2.6。`specta` / `tauri-specta` 保持 `=2.0.0-rc.28` 不变（`^2` 约束兼容）。
+
+### 风险说明
+
+整体实际可利用性偏低：vite 的 5 个漏洞均为**开发服务器**相关问题，不影响生产构建产物；`@vue/server-renderer` XSS 需要 SSR，而本项目是纯客户端 Tauri 应用、未使用 SSR；nanoid / source-map-js 为构建链 DoS；glib 为内存安全 unsoundness 而非可执行攻击。升级的主要价值是消除告警、维持依赖健康。
+
+### 复查结果
+
+- GitHub Advisory Database 重新匹配：**0 个漏洞**（9 个全部消除）。
+- 校验全绿：`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test --lib`（153 passed，含 bindings 一致性）、`vue-tsc --noEmit`、`pnpm build`、300 行上限检查（仅生成物 `src/bindings.ts` 豁免）。
+- Rust 全量重编译通过（13m35s），tauri 2.11→2.13 与 webkit2gtk 3.0 无 API 破坏；`src/bindings.ts` 未变化（IPC 签名未改）。
+
+## 待处理项（依赖层面）
+
+已无待处理的依赖漏洞（2026-11-30 复查确认）。此前记录的「vite 6.x 待修 3 个中危」已随 vite 7.3.8 升级解决；`docs/ARCHITECTURE.md` 中关于 nanoid GHSA-2v37 记为 moderate 并固定 3.3.17 的说明已过时（该漏洞现为 high，3.3.17 已受影响，当前固定为 3.3.20）。
 
 ## 其他已知问题（非安全）
 
