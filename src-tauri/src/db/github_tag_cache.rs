@@ -39,7 +39,8 @@ pub fn decode_tags(data_json: &str) -> Vec<String> {
 }
 
 /// 从 tags 列表按正则提取版本（tags 按 pushedAt DESC，首个匹配即该 major 线最新）
-/// 无正则或无匹配时取第一个 tag（仓库最新版本）。
+/// 匹配成功时优先返回捕获组（与非缓存路径 extract_version_with_regex 语义一致），
+/// 无捕获组则返回整个匹配；无正则或无匹配时取第一个 tag（仓库最新版本）。
 pub fn recompute_version_from_tags(tags: &[String], regex: Option<&str>) -> Option<String> {
     if tags.is_empty() {
         return None;
@@ -48,8 +49,14 @@ pub fn recompute_version_from_tags(tags: &[String], regex: Option<&str>) -> Opti
         match regex::Regex::new(re_str) {
             Ok(re) => {
                 for tag in tags {
-                    if re.is_match(tag) {
-                        return Some(tag.clone());
+                    if let Some(caps) = re.captures(tag) {
+                        // 与非缓存路径一致：有捕获组取 caps[1]，否则取整个匹配
+                        let version = if caps.len() > 1 {
+                            caps[1].to_string()
+                        } else {
+                            caps[0].to_string()
+                        };
+                        return Some(version);
                     }
                 }
             }
@@ -195,5 +202,41 @@ impl Database {
                     row.get(0)
                 })?;
         Ok(count)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tags(values: &[&str]) -> Vec<String> {
+        values.iter().map(|s| s.to_string()).collect()
+    }
+
+    /// 带捕获组时返回纯版本号（与非缓存路径 extract_version_with_regex 一致）
+    #[test]
+    fn recompute_uses_capture_group() {
+        let all = tags(&["yuanbao2.94.0", "gtbc-1.1.3", "gtbc-1.0.0"]);
+        let got = recompute_version_from_tags(&all, Some(r"gtbc-(\d+\.\d+\.\d+)"));
+        assert_eq!(got, Some("1.1.3".to_string()));
+    }
+
+    /// 无捕获组时返回整个匹配 tag（保持向后兼容）
+    #[test]
+    fn recompute_without_capture_group_returns_whole_match() {
+        let all = tags(&["yuanbao2.94.0", "gtbc-1.1.3"]);
+        let got = recompute_version_from_tags(&all, Some(r"gtbc-\d+\.\d+\.\d+"));
+        assert_eq!(got, Some("gtbc-1.1.3".to_string()));
+    }
+
+    /// 正则无匹配时回退到第一个 tag；无正则同样取第一个；空 tags 返回 None
+    #[test]
+    fn recompute_falls_back_to_first_tag() {
+        let all = tags(&["yuanbao2.94.0", "omofun-2.0.5"]);
+        let got = recompute_version_from_tags(&all, Some(r"gtbc-(\d+\.\d+\.\d+)"));
+        assert_eq!(got, Some("yuanbao2.94.0".to_string()));
+        let got_no_regex = recompute_version_from_tags(&all, None);
+        assert_eq!(got_no_regex, Some("yuanbao2.94.0".to_string()));
+        assert_eq!(recompute_version_from_tags(&[], Some(r"gtbc-\d+")), None);
     }
 }
