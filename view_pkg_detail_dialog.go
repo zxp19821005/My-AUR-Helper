@@ -135,12 +135,15 @@ func detailInfoRow(label, value string) ui.Element {
 	})
 }
 
-// detailURLRow 渲染上游地址行（与旧版一致仅在地址非空时显示，使用强调色）。
-func detailURLRow(label, value string) ui.Element {
+// detailURLRow 渲染上游地址行（与旧版一致仅在地址非空时显示）：
+// 地址以链接呈现，点击后通过默认浏览器打开，同时仍支持在可选中容器中拖选复制。
+func detailURLRow(label, url string) ui.Element {
 	return ui.Row().Style(s.Of(s.Direction(s.Horizontal), s.Align(s.Start), s.Gap(8),
 		s.Width(s.Fill), s.Padding(5, 0))).Children(func() {
 		ui.Text(label).Style(s.Of(s.Width(120), s.NoShrink(true), s.FontSize(13), s.TextColor(s.Palette.TextMuted)))
-		ui.Text(value).Style(s.Of(s.Grow(1), s.FontSize(14), s.TextColor(s.Palette.Accent)))
+		ui.RichText(func() {
+			ui.Link(url, url).Style(s.Of(s.FontSize(14)))
+		}).Style(s.Of(s.Grow(1), s.FontSize(14)))
 	})
 }
 
