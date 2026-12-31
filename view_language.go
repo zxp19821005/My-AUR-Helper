@@ -131,7 +131,7 @@ func (p *languagePage) renderToolbar() {
 
 func languageColumns() []ui.TableColumn {
 	return []ui.TableColumn{
-		{ID: "idx", Title: "序号", Width: 44, Fixed: true},
+		{ID: "idx", Title: "序号", Width: 64, Fixed: true},
 		{ID: "name", Title: "名称", MinWidth: 240, Sortable: true},
 		{ID: "short", Title: "简称", Width: 160},
 		{ID: "actions", Title: "操作", Width: 76, Fixed: true},

@@ -115,8 +115,8 @@ func (p *cachePage) render() {
 
 func cacheColumns() []ui.TableColumn {
 	return []ui.TableColumn{
-		{ID: "pick", Title: "", Width: 40, Fixed: true},
-		{ID: "idx", Title: "序号", Width: 44, Fixed: true},
+		{ID: "pick", Title: "", Width: 48, Fixed: true, Align: s.Center},
+		{ID: "idx", Title: "序号", Width: 64, Fixed: true},
 		{ID: "pkgname", Title: "软件包", MinWidth: 180},
 		{ID: "epoch", Title: "Epoch", Width: 70},
 		{ID: "version", Title: "版本", Width: 130},

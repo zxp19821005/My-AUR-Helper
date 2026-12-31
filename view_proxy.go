@@ -155,8 +155,8 @@ func (p *proxyPage) render() {
 
 func proxyColumns() []ui.TableColumn {
 	return []ui.TableColumn{
-		{ID: "pick", Title: "", Width: 40, Fixed: true},
-		{ID: "idx", Title: "序号", Width: 44, Fixed: true},
+		{ID: "pick", Title: "", Width: 48, Fixed: true, Align: s.Center},
+		{ID: "idx", Title: "序号", Width: 64, Fixed: true},
 		{ID: "name", Title: "名称", MinWidth: 150},
 		{ID: "url", Title: "URL", MinWidth: 220},
 		{ID: "type", Title: "代理类型", Width: 90},

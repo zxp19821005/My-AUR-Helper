@@ -168,8 +168,8 @@ func (p *updatesPage) renderToolbar() {
 
 func updateColumns() []ui.TableColumn {
 	return []ui.TableColumn{
-		{ID: "pick", Title: "", Width: 40, Fixed: true},
-		{ID: "idx", Title: "序号", Width: 44, Fixed: true},
+		{ID: "pick", Title: "", Width: 48, Fixed: true, Align: s.Center},
+		{ID: "idx", Title: "序号", Width: 64, Fixed: true},
 		{ID: "pkgname", Title: "软件包", MinWidth: 200},
 		{ID: "aur", Title: "AUR 版本", Width: 120},
 		{ID: "upstream", Title: "上游版本", Width: 120},

@@ -75,5 +75,5 @@ func selectMark(chosen func() bool) ui.Element {
 			return "☑"
 		}
 		return "☐"
-	}).Style(s.Of(s.FontSize(16), s.NoWrap(true)))
+	}).Style(s.Of(s.FontSize(22), s.NoWrap(true)))
 }
