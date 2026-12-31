@@ -134,19 +134,25 @@ func (s *EnumService) GetLanguages() ([]model.EnumProgrammingLanguage, error) {
 	return cache.GetOrLoad(s.Cache, cache.DomainLanguages, load)
 }
 
-// UpsertLanguage 新增或更新编程语言并失效缓存。
+// UpsertLanguage 新增或更新编程语言（含判定关键词规则），重算全部软件语言并失效缓存。
 func (s *EnumService) UpsertLanguage(lang *model.EnumProgrammingLanguage) (int64, error) {
 	id, err := s.Store.UpsertLanguage(lang)
 	if err != nil {
 		return 0, err
 	}
+	if err := s.Store.RecomputeAllLanguages(); err != nil {
+		return id, err
+	}
 	s.invalidate(cache.DomainLanguages)
 	return id, nil
 }
 
-// DeleteLanguage 按名称删除编程语言并失效缓存。
+// DeleteLanguage 按名称删除编程语言，重算全部软件语言并失效缓存。
 func (s *EnumService) DeleteLanguage(name string) error {
 	if err := s.Store.DeleteLanguage(name); err != nil {
+		return err
+	}
+	if err := s.Store.RecomputeAllLanguages(); err != nil {
 		return err
 	}
 	s.invalidate(cache.DomainLanguages)

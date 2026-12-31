@@ -47,10 +47,22 @@ var defaultSettings = []defaultSetting{
 	{"memory_cache_dir", "", "内存缓存写入目录（留空使用默认配置目录下的 cache 子目录）", "memory_cache"},
 }
 
-var seedLanguages = []struct{ name, short string }{
-	{"Rust", "rs"}, {"TypeScript", "ts"}, {"Python", "py"}, {"Go", "go"},
-	{"C/C++", "c"}, {"Java", "java"}, {"Kotlin", "kt"}, {"C#", "cs"},
-	{"Ruby", "rb"}, {"PHP", "php"}, {"Electron", "el"}, {"Dart", "da"},
+var seedLanguages = []struct {
+	name, short, keywords, exclude string
+	fallback                       bool
+}{
+	{"Rust", "rs", "rust, rustup, cargo, rust-*, cargo-*", "", false},
+	{"TypeScript", "ts", "nodejs, nodejs-*, npm, yarn, pnpm, nvm, bun, deno, typescript", "electron*", false},
+	{"Python", "py", "python, python-*, python2*, python3*, pypy*", "", false},
+	{"Go", "go", "go, golang, golang-*", "", false},
+	{"C/C++", "c", "gcc, clang, g++, cmake, meson, ninja, make, autoconf, automake, libtool, pkgconf, qmake, extra-cmake-modules, qt5-*, qt6-*", "", true},
+	{"Java", "java", "java-runtime, java-environment, java-*, jdk*, jre*, openjdk*, maven, gradle, ant", "", false},
+	{"Kotlin", "kt", "kotlin, kotlin-*", "", false},
+	{"C#", "cs", "dotnet*, mono, mono-*", "", false},
+	{"Ruby", "rb", "ruby, ruby-*", "", false},
+	{"PHP", "php", "php, php-*", "", false},
+	{"Electron", "el", "electron*", "", false},
+	{"Dart", "da", "dart, dart-*, flutter, flutter-*", "", false},
 }
 
 var seedLicenses = []struct{ spdx, full string }{
@@ -79,8 +91,8 @@ func (s *Store) seedDefaults() error {
 	}
 	for _, l := range seedLanguages {
 		if _, err := s.db.Exec(
-			"INSERT OR IGNORE INTO enum_programming_languages (name, short_name) VALUES (?, ?)",
-			l.name, l.short,
+			"INSERT OR IGNORE INTO enum_programming_languages (name, short_name, depends_keywords, exclude_keywords, is_fallback) VALUES (?, ?, ?, ?, ?)",
+			l.name, l.short, l.keywords, l.exclude, boolToInt(l.fallback),
 		); err != nil {
 			return dbErr(err)
 		}

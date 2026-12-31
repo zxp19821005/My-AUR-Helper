@@ -93,7 +93,8 @@ func (s *Store) GetOrCreateLicenseID(spdxID *string) (*int64, error) {
 
 // GetAllLanguages 返回全部编程语言（按名称排序）。
 func (s *Store) GetAllLanguages() ([]model.EnumProgrammingLanguage, error) {
-	rows, err := s.db.Query("SELECT id, name, short_name FROM enum_programming_languages ORDER BY name")
+	rows, err := s.db.Query(
+		"SELECT id, name, short_name, COALESCE(depends_keywords,''), COALESCE(exclude_keywords,''), COALESCE(is_fallback,0) FROM enum_programming_languages ORDER BY name")
 	if err != nil {
 		return nil, dbErr(err)
 	}
@@ -102,23 +103,30 @@ func (s *Store) GetAllLanguages() ([]model.EnumProgrammingLanguage, error) {
 	for rows.Next() {
 		var l model.EnumProgrammingLanguage
 		var short sql.NullString
-		if err := rows.Scan(&l.ID, &l.Name, &short); err != nil {
+		var fallback int
+		if err := rows.Scan(&l.ID, &l.Name, &short, &l.DependsKeywords, &l.ExcludeKeywords, &fallback); err != nil {
 			return nil, dbErr(err)
 		}
 		if short.Valid {
 			l.ShortName = &short.String
 		}
+		l.IsFallback = fallback != 0
 		out = append(out, l)
 	}
 	return out, dbErr(rows.Err())
 }
 
-// UpsertLanguage 按 name 冲突插入或更新编程语言，返回其 ID。
+// UpsertLanguage 按 name 冲突插入或更新编程语言（含判定关键词规则），返回其 ID。
 func (s *Store) UpsertLanguage(lang *model.EnumProgrammingLanguage) (int64, error) {
 	_, err := s.db.Exec(
-		`INSERT INTO enum_programming_languages (name, short_name) VALUES (?1, ?2)
-		 ON CONFLICT(name) DO UPDATE SET short_name=excluded.short_name`,
-		lang.Name, lang.ShortName,
+		`INSERT INTO enum_programming_languages (name, short_name, depends_keywords, exclude_keywords, is_fallback)
+		 VALUES (?1, ?2, ?3, ?4, ?5)
+		 ON CONFLICT(name) DO UPDATE SET
+			short_name=excluded.short_name,
+			depends_keywords=excluded.depends_keywords,
+			exclude_keywords=excluded.exclude_keywords,
+			is_fallback=excluded.is_fallback`,
+		lang.Name, lang.ShortName, lang.DependsKeywords, lang.ExcludeKeywords, boolToInt(lang.IsFallback),
 	)
 	if err != nil {
 		return 0, dbErr(err)

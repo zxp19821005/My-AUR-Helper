@@ -68,7 +68,7 @@ func (p *packagesPage) renderToolbar() {
 				Style(s.Of(s.Width(108), s.MinWidth(108))).OnChange(func() { p.page.Set(0) })
 			ui.SelectNamed(p.checkerF, checkerFilterOptions(), pkgCheckerFilterName).Label("按检查器筛选").
 				Style(s.Of(s.Width(124), s.MinWidth(124))).OnChange(func() { p.page.Set(0) })
-			ui.SelectNamed(p.langF, langFilterOptions(), pkgLangFilterName).Label("按编程语言筛选").
+			ui.SelectNamed(p.langF, p.langFilterOptions(), pkgLangFilterName).Label("按编程语言筛选").
 				Style(s.Of(s.Width(120), s.MinWidth(120))).OnChange(func() { p.page.Set(0) })
 			filterBtn := btn(p.a, ic.Filter, "筛选").OnClick(func() {
 				p.filterOpen.Set(!p.filterOpen.Peek())

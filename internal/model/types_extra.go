@@ -23,9 +23,12 @@ type EnumLicense struct {
 
 // EnumProgrammingLanguage 对应 enum_programming_languages 表。
 type EnumProgrammingLanguage struct {
-	ID        int64   `json:"id"`
-	Name      string  `json:"name"`
-	ShortName *string `json:"short_name"`
+	ID              int64   `json:"id"`
+	Name            string  `json:"name"`
+	ShortName       *string `json:"short_name"`
+	DependsKeywords string  `json:"depends_keywords"`
+	ExcludeKeywords string  `json:"exclude_keywords"`
+	IsFallback      bool    `json:"is_fallback"`
 }
 
 // ProxyTest 对应 proxies_test 表的一条测试记录。

@@ -85,3 +85,52 @@ func TestInferNonJSONText(t *testing.T) {
 		t.Fatalf("非 JSON 依赖解析失败: %v", got)
 	}
 }
+
+func TestInferWithCustomRules(t *testing.T) {
+	rules := []Rule{
+		{Name: "自定义", Keywords: "mytool, my-lib*", ExcludeKeywords: "my-disable*"},
+		{Name: "兜底", Keywords: "cmake", Fallback: true},
+	}
+	if got := InferWithRules(ptr(`["mytool-bin"]`), nil, nil, rules); !reflect.DeepEqual(got, []string{"自定义"}) {
+		t.Fatalf("关键词应命中自定义规则: %v", got)
+	}
+	if got := InferWithRules(ptr(`["mytool"]`), nil, nil, rules); !reflect.DeepEqual(got, []string{"自定义"}) {
+		t.Fatalf("精确包名应命中: %v", got)
+	}
+	if got := InferWithRules(ptr(`["my-lib-extra"]`), nil, nil, rules); !reflect.DeepEqual(got, []string{"自定义"}) {
+		t.Fatalf("通配符应命中: %v", got)
+	}
+	if got := InferWithRules(ptr(`["mytool","my-disable-all"]`), nil, nil, rules); got != nil {
+		t.Fatalf("排除关键词应生效: %v", got)
+	}
+	if got := InferWithRules(ptr(`["cmake"]`), nil, nil, rules); !reflect.DeepEqual(got, []string{"兜底"}) {
+		t.Fatalf("未命中其他语言时应使用兜底规则: %v", got)
+	}
+	if got := InferWithRules(ptr(`["mytool","cmake"]`), nil, nil, rules); !reflect.DeepEqual(got, []string{"自定义"}) {
+		t.Fatalf("命中普通规则时不应追加兜底: %v", got)
+	}
+	if got := InferWithRules(ptr(`["go"]`), nil, nil, rules); got != nil {
+		t.Fatalf("go 不应误伤 golang 之外的前缀: %v", got)
+	}
+}
+
+func TestMatchKeywordSemantics(t *testing.T) {
+	cases := []struct {
+		dep, kw string
+		want    bool
+	}{
+		{"electron22-bin", "electron*", true},
+		{"electron", "electron", true},
+		{"electron22-bin", "electron", true},
+		{"python3", "python", true},
+		{"python-pyqt6", "python", true},
+		{"gobject-introspection", "go", false},
+		{"java-runtime", "java-", true},
+		{"rustup", "rust", false},
+	}
+	for _, c := range cases {
+		if got := MatchKeyword(c.dep, c.kw); got != c.want {
+			t.Fatalf("MatchKeyword(%q,%q)=%v, want %v", c.dep, c.kw, got, c.want)
+		}
+	}
+}

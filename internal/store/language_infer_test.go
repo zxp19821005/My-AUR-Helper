@@ -86,3 +86,49 @@ func TestRecomputeAllLanguagesReplacesGitHubLanguages(t *testing.T) {
 		t.Fatalf("重算后应为 TypeScript（不再保留 Go）: %+v", sw.LanguageIDs)
 	}
 }
+
+func TestCustomLanguageRuleRecompute(t *testing.T) {
+	st := newP3Store(t)
+	sid, err := st.InsertSoftware(&model.SoftwareInfo{
+		Pkgname: "custom-app", PackageTypeID: model.PackageCompiled, CheckerTypeID: model.CheckerGitHubTags,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dep := `["mytool-bin"]`
+	if err := st.UpsertAurInfo(&model.AurInfo{SoftwareID: sid, Depends: &dep}); err != nil {
+		t.Fatal(err)
+	}
+	// 默认规则不应识别 mytool。
+	sw, _ := st.GetSoftwareByName("custom-app")
+	if len(sw.LanguageIDs) != 0 {
+		t.Fatalf("默认规则不应命中 mytool: %+v", sw.LanguageIDs)
+	}
+	// 用户自定义语言规则后重算应生效。
+	if _, err := st.UpsertLanguage(&model.EnumProgrammingLanguage{Name: "MyLang", DependsKeywords: "mytool*"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecomputeAllLanguages(); err != nil {
+		t.Fatal(err)
+	}
+	sw, _ = st.GetSoftwareByName("custom-app")
+	langs, _ := st.GetAllLanguages()
+	byID := map[int64]string{}
+	for _, l := range langs {
+		byID[l.ID] = l.Name
+	}
+	if len(sw.LanguageIDs) != 1 || byID[sw.LanguageIDs[0]] != "MyLang" {
+		t.Fatalf("自定义规则应推断为 MyLang: %+v", sw.LanguageIDs)
+	}
+	// 规则修改后应重新计算。
+	if _, err := st.UpsertLanguage(&model.EnumProgrammingLanguage{Name: "MyLang", DependsKeywords: "other*"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecomputeAllLanguages(); err != nil {
+		t.Fatal(err)
+	}
+	sw, _ = st.GetSoftwareByName("custom-app")
+	if len(sw.LanguageIDs) != 0 {
+		t.Fatalf("规则修改后应清空: %+v", sw.LanguageIDs)
+	}
+}

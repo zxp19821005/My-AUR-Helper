@@ -9,7 +9,6 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/zxp19821005/My-AUR-Helper/internal/langinfer"
 	"github.com/zxp19821005/My-AUR-Helper/internal/model"
 	"github.com/zxp19821005/My-AUR-Helper/internal/version"
 )
@@ -70,9 +69,11 @@ func pkgLangFilterName(v string) string {
 	return v
 }
 
-// langFilterOptions 返回语言筛选下拉选项（固定推断类别）。
-func langFilterOptions() []string {
-	return append([]string{filterAll}, langinfer.Categories...)
+// langFilterOptions 返回语言筛选下拉选项（来自编程语言管理表中的全部语言）。
+func (p *packagesPage) langFilterOptions() []string {
+	out := []string{filterAll}
+	out = append(out, p.langOpts.Get()...)
+	return out
 }
 
 // packagesPage 持有软件列表页状态。
@@ -84,6 +85,7 @@ type packagesPage struct {
 	typeF      *ui.Signal[string]
 	checkerF   *ui.Signal[string]
 	langF      *ui.Signal[string]
+	langOpts   *ui.Signal[[]string]
 	page       *ui.Signal[int]
 	chosen     *ui.Set[string]
 	pageSize   *ui.Signal[int]
@@ -98,7 +100,8 @@ func newPackagesPage(a *app) *packagesPage {
 	return &packagesPage{
 		a: a, items: newSliceSignal[model.SoftwareListEntry](),
 		query: ui.NewSignal(""), statusF: ui.NewSignal(filterAll), typeF: ui.NewSignal(filterAll),
-		checkerF: ui.NewSignal(filterAll), langF: ui.NewSignal(filterAll), page: ui.NewSignal(0), chosen: ui.NewSet[string](),
+		checkerF: ui.NewSignal(filterAll), langF: ui.NewSignal(filterAll), langOpts: newSliceSignal[string](),
+		page: ui.NewSignal(0), chosen: ui.NewSet[string](),
 		pageSize: ui.NewSignal(50), tableH: ui.NewSignal(0.0), order: ui.NewSignal(ui.SortOrder{Column: "pkgname"}),
 		errMsg: ui.NewSignal(""), filterOpen: ui.NewSignal(false), quickF: ui.NewSet[string](),
 	}
@@ -114,6 +117,21 @@ func (p *packagesPage) reload() {
 	}
 	p.errMsg.Set("")
 	p.items.Set(items)
+	if langs, err := p.a.enums.GetLanguages(); err == nil {
+		names := make([]string, 0, len(langs))
+		hasCurrent := false
+		cur := p.langF.Peek()
+		for _, l := range langs {
+			names = append(names, l.Name)
+			if l.Name == cur {
+				hasCurrent = true
+			}
+		}
+		p.langOpts.Set(names)
+		if cur != filterAll && !hasCurrent {
+			p.langF.Set(filterAll)
+		}
+	}
 	if p.page.Get() >= pageTotal(len(p.filtered()), p.pageSize.Get()) {
 		p.page.Set(0)
 	}

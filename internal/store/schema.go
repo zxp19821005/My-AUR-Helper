@@ -92,9 +92,12 @@ CREATE TABLE IF NOT EXISTS enum_licenses (
 );
 
 CREATE TABLE IF NOT EXISTS enum_programming_languages (
-    id          INTEGER PRIMARY KEY AUTOINCREMENT,
-    name        TEXT NOT NULL UNIQUE,
-    short_name  TEXT
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    name             TEXT NOT NULL UNIQUE,
+    short_name       TEXT,
+    depends_keywords TEXT NOT NULL DEFAULT '',
+    exclude_keywords TEXT NOT NULL DEFAULT '',
+    is_fallback      INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS settings (

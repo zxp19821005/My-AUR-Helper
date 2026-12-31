@@ -1,5 +1,5 @@
-// language_infer.go 实现依据 AUR 依赖（depends/makedepends/optdepends）推断软件语言，
-// 并写入 software_info.language_id（用于详情展示与软件管理页的语言筛选）。
+// language_infer.go 实现依据 AUR 依赖（depends/makedepends/optdepends）与用户自定义的
+// 语言规则推断软件语言，并写入 software_info.language_id（用于详情展示与筛选）。
 package store
 
 import (
@@ -9,15 +9,50 @@ import (
 	"github.com/zxp19821005/My-AUR-Helper/internal/model"
 )
 
-// inferredLanguageIDs 根据三类依赖推断语言名称并解析为枚举 ID（缺失项自动创建）。
+// languageRules 从 enum_programming_languages 读取全部语言规则（按 id 顺序）。
+func (s *Store) languageRules() ([]langinfer.Rule, map[string]int64, error) {
+	rows, err := s.db.Query(
+		`SELECT id, name, COALESCE(depends_keywords,''), COALESCE(exclude_keywords,''), COALESCE(is_fallback,0)
+		 FROM enum_programming_languages ORDER BY id`)
+	if err != nil {
+		return nil, nil, dbErr(err)
+	}
+	defer rows.Close()
+	var rules []langinfer.Rule
+	ids := map[string]int64{}
+	for rows.Next() {
+		var id int64
+		var name, keywords, exclude string
+		var fallback int
+		if err := rows.Scan(&id, &name, &keywords, &exclude, &fallback); err != nil {
+			return nil, nil, dbErr(err)
+		}
+		ids[name] = id
+		rules = append(rules, langinfer.Rule{
+			Name:            name,
+			Keywords:        keywords,
+			ExcludeKeywords: exclude,
+			Fallback:        fallback != 0,
+		})
+	}
+	return rules, ids, dbErr(rows.Err())
+}
+
+// inferredLanguageIDs 根据三类依赖和当前规则推断语言并解析为枚举 ID。
 func (s *Store) inferredLanguageIDs(depends, makeDeps, optDeps *string) []int64 {
-	names := langinfer.Infer(depends, makeDeps, optDeps)
+	rules, idsByName, err := s.languageRules()
+	if err != nil {
+		return []int64{}
+	}
+	names := langinfer.InferWithRules(depends, makeDeps, optDeps, rules)
 	if len(names) == 0 {
 		return []int64{}
 	}
-	ids, err := s.ResolveLanguageIDs(names)
-	if err != nil {
-		return []int64{}
+	ids := make([]int64, 0, len(names))
+	for _, n := range names {
+		if id, ok := idsByName[n]; ok {
+			ids = append(ids, id)
+		}
 	}
 	return ids
 }
@@ -28,8 +63,12 @@ func (s *Store) applyInferredLanguage(info *model.AurInfo) error {
 	return s.UpdateSoftwareLanguages(info.SoftwareID, ids)
 }
 
-// RecomputeAllLanguages 按当前 AUR 依赖重算全部软件的语言并覆盖写回。
+// RecomputeAllLanguages 按当前 AUR 依赖与自定义语言规则重算全部软件的语言并覆盖写回。
 func (s *Store) RecomputeAllLanguages() error {
+	rules, idsByName, err := s.languageRules()
+	if err != nil {
+		return err
+	}
 	rows, err := s.db.Query(
 		`SELECT s.software_id, a.depends, a.makedepends, a.optdepends
 		 FROM software_info s LEFT JOIN aur_info a ON a.software_id = s.software_id`)
@@ -65,22 +104,13 @@ func (s *Store) RecomputeAllLanguages() error {
 	}
 	rows.Close()
 
-	// 先确保全部推断类别在枚举表中存在（事务外执行，避免单连接事务死锁）。
-	idsByName := make(map[string]int64, len(langinfer.Categories))
-	for _, name := range langinfer.Categories {
-		id, err := s.GetOrCreateLanguageID(name)
-		if err != nil {
-			return err
-		}
-		idsByName[name] = id
-	}
 	tx, err := s.db.Begin()
 	if err != nil {
 		return dbErr(err)
 	}
 	defer tx.Rollback()
 	for _, r := range list {
-		names := langinfer.Infer(r.depends, r.make_, r.opt)
+		names := langinfer.InferWithRules(r.depends, r.make_, r.opt, rules)
 		ids := make([]int64, 0, len(names))
 		for _, n := range names {
 			if id, ok := idsByName[n]; ok {
