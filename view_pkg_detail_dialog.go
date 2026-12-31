@@ -1,6 +1,6 @@
 // view_pkg_detail_dialog.go 实现软件详情弹窗：与旧版 SoftwareDetailModal 对齐，
 // 标题居中显示包名 + 状态徽章，主体为信息表 → 状态行 → 分隔线 → AUR/上游双栏卡片，
-// 底部为居中的图标工具栏（编辑 | 同步 PKGBUILD · 更新 AUR · 检查上游 | 删除）。
+// 底部为居中的图标工具栏（编辑 | 更新 AUR · 检查上游 | 删除）。
 package main
 
 import (
@@ -13,7 +13,6 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/zxp19821005/My-AUR-Helper/internal/model"
-	"github.com/zxp19821005/My-AUR-Helper/internal/service"
 )
 
 // pkgDetailState 持有软件详情弹窗的打开状态与当前条目。
@@ -305,7 +304,7 @@ func detailToolBtn[I ui.SVGValue](icon I, label string, disabled func() bool, on
 	return el
 }
 
-// renderFooterToolbar 渲染弹窗底部居中工具栏（编辑 | 同步PKGBUILD · 更新AUR · 检查上游 | 删除）。
+// renderFooterToolbar 渲染弹窗底部居中工具栏（编辑 | 更新AUR · 检查上游 | 删除）。
 func (d *pkgDetailState) renderFooterToolbar() {
 	busy := func() bool { return d.a.running.Get() }
 	ui.Divider()
@@ -316,27 +315,6 @@ func (d *pkgDetailState) renderFooterToolbar() {
 			d.a.pkgForm.openEdit(name, d.reload)
 		})
 		detailToolDivider()
-		detailToolBtn(ic.SyncPkgbuild, "同步 PKGBUILD", busy, func() {
-			name := d.name.Peek()
-			c := ui.Current()
-			d.a.startTask(c, "同步 PKGBUILD："+name+"…", func(ctx context.Context, report func(string, float64)) string {
-				dir, ok := d.a.st.GetSettingValue("aur_packages_dir")
-				dir = strings.TrimSpace(dir)
-				if !ok || dir == "" {
-					return "AUR 文件目录未配置，请先在设置中填写 aur_packages_dir"
-				}
-				report("读取本地 PKGBUILD…", 0.2)
-				res, err := service.SyncFromPkgbuild(d.a.st, dir, name)
-				if err != nil {
-					return "同步 PKGBUILD 失败: " + err.Error()
-				}
-				if res.Synced == 0 {
-					return "未找到本地 PKGBUILD 或包名不匹配：" + name
-				}
-				report("PKGBUILD 同步完成", 1)
-				return fmt.Sprintf("PKGBUILD 同步完成：更新 %d 个包", res.Updated)
-			})
-		})
 		detailToolBtn(ic.RefreshCcw, "更新 AUR 信息", busy, func() {
 			name := d.name.Peek()
 			c := ui.Current()
