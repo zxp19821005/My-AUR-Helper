@@ -107,7 +107,7 @@ func TestToolsPageFromSidebar(t *testing.T) {
 }
 
 func TestPackagesSearchAndDetail(t *testing.T) {
-	a, st := newTestApp(t)
+	a, _ := newTestApp(t)
 	tt := ui.NewTester(a.view, 1400, 950)
 	tt.Frame()
 	a.router.Push("/packages")
@@ -120,32 +120,32 @@ func TestPackagesSearchAndDetail(t *testing.T) {
 	if !tt.HasText("共 1 条") {
 		t.Fatalf("搜索过滤后应为 1 条: %v", tt.Texts())
 	}
-	a.router.Push("/packages/demo-bin")
+	// 双击行应打开详情弹窗，而不是跳转到旧版详情页。
+	rect, ok := tt.Find("demo-bin")
+	if !ok {
+		t.Fatalf("未找到 demo-bin 行: %v", tt.Texts())
+	}
+	tt.ClickCount(rect.Center(), 2)
 	tt.Frame()
-	for _, want := range []string{"详情: demo-bin", "基本信息", "检查状态", "版本信息", "许可证与语言"} {
+	if !a.pkgDetail.open.Get() {
+		t.Fatalf("双击软件行应打开详情弹窗")
+	}
+	if got := a.router.Path(); got != "/packages" {
+		t.Fatalf("双击软件行不应跳转页面，当前路由: %s", got)
+	}
+	for _, want := range []string{"包描述", "AUR 信息", "上游信息", "AUR 版本"} {
 		if !tt.HasText(want) {
-			t.Fatalf("详情页缺少 %q: %v", want, tt.Texts())
+			t.Fatalf("详情弹窗缺少 %q: %v", want, tt.Texts())
 		}
 	}
 	if !tt.HasText("1.0.0-1") || !tt.HasText("v2.0.0") {
 		t.Fatalf("详情版本未显示: %v", tt.Texts())
 	}
-	// 状态行保存：关闭自动检查
-	a.detailP.autoCheck.Set(false)
+	// 旧版详情页路由不应再存在。
+	a.router.Push("/packages/demo-bin")
 	tt.Frame()
-	if err := tt.Click("保存状态"); err != nil {
-		t.Fatalf("点击保存状态失败: %v", err)
-	}
-	tt.Frame()
-	sw, err := st.GetSoftwareByName("demo-bin")
-	if err != nil || sw == nil {
-		t.Fatal(err)
-	}
-	if sw.AutoCheckEnabled {
-		t.Fatal("保存状态后 auto_check_enabled 应为 false")
-	}
-	if !sw.IsOutdated {
-		t.Fatal("保存状态不应清掉 is_outdated")
+	if tt.HasText("基本信息") || tt.HasText("检查状态") {
+		t.Fatalf("旧版详情页应已删除: %v", tt.Texts())
 	}
 }
 
@@ -320,7 +320,7 @@ func TestViewNoReactiveWriteWarnings(t *testing.T) {
 	tt := ui.NewTester(a.view, 1400, 950)
 	tt.Frame()
 	routes := []string{
-		"/packages", "/packages/demo-bin", "/updates", "/backup", "/cache",
+		"/packages", "/updates", "/backup", "/cache",
 		"/proxy", "/settings", "/tools", "/licenses", "/languages", "/logs", "/",
 	}
 	for _, r := range routes {

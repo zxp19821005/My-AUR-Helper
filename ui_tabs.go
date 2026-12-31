@@ -2,8 +2,6 @@
 package main
 
 import (
-	"strings"
-
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -30,8 +28,6 @@ func routeMeta(path string) (string, *ui.SVG) {
 		return "仪表盘", ic.Dashboard
 	case path == "/packages":
 		return "软件管理", ic.Packages
-	case strings.HasPrefix(path, "/packages/"):
-		return "详情: " + strings.TrimPrefix(path, "/packages/"), ic.Packages
 	case path == "/updates":
 		return "软件更新", ic.Updates
 	case path == "/backup":

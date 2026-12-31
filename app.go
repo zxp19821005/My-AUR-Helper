@@ -4,7 +4,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"strings"
 	"sync"
 
 	s "github.com/egoist/mygo/style"
@@ -71,7 +70,6 @@ type app struct {
 	pkgP      *packagesPage
 	pkgForm   *pkgFormState
 	pkgDetail *pkgDetailState
-	detailP   *detailPage
 	updP      *updatesPage
 	backupP   *backupPage
 	cacheP    *cachePage
@@ -119,7 +117,6 @@ func newApp(st *store.Store, dbPath string, cacheMgr *cache.Manager) *app {
 	a.pkgP = newPackagesPage(a)
 	a.pkgForm = newPkgForm(a)
 	a.pkgDetail = newPkgDetailState(a)
-	a.detailP = newDetailPage(a)
 	a.updP = newUpdatesPage(a)
 	a.backupP = newBackupPage(a)
 	a.cacheP = newCachePage(a)
@@ -164,9 +161,6 @@ func (a *app) view() {
 				case r.Match("/packages"):
 					r.Title("软件管理")
 					a.pkgP.render()
-				case r.Match("/packages/{pkgname}"):
-					r.Title("软件详情")
-					a.detailP.render(r.Param("pkgname"))
 				case r.Match("/updates"):
 					r.Title("软件更新")
 					a.updP.render()
@@ -356,8 +350,6 @@ func (a *app) reloadRoute(path string) {
 		a.dashP.reload()
 	case path == "/packages":
 		a.pkgP.reload()
-	case strings.HasPrefix(path, "/packages/"):
-		a.detailP.reload(strings.TrimPrefix(path, "/packages/"))
 	case path == "/updates":
 		a.updP.reload()
 	case path == "/backup":
@@ -379,12 +371,4 @@ func (a *app) reloadRoute(path string) {
 	if a.pkgDetail != nil && a.pkgDetail.open.Peek() {
 		a.pkgDetail.reload()
 	}
-}
-
-// routeBase 将详情路径映射到侧栏导航项。
-func routeBase(path string) string {
-	if strings.HasPrefix(path, "/packages/") {
-		return "/packages"
-	}
-	return path
 }

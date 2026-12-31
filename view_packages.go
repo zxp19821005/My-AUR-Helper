@@ -315,7 +315,7 @@ func (p *packagesPage) renderTable() {
 		})
 	}).Sort(p.order).SelectMany(p.chosen).Toggles().RowHeight(34).Scrollbars(false).
 		OnActivate(func(it model.SoftwareListEntry) {
-			p.a.router.Push("/packages/" + it.Pkgname)
+			p.a.pkgDetail.openDetail(it.Pkgname)
 		}).RowLabel(func(it model.SoftwareListEntry) string { return it.Pkgname }).
 		HeaderCell(centerTableHeader).Label("软件列表").Style(sTable)
 	bindAutoPageSize(p.a, tbl, "list_page_size_software", 50, 34, p.tableH, p.pageSize, p.page, func() int { return len(p.filtered()) })

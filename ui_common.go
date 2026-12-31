@@ -47,13 +47,13 @@ var (
 // 使用 ui.Watch：其 apply 允许写信号（ui.Effect 只读，在其中 Set 会触发响应式图警告）。
 func (a *app) syncPageSignal() {
 	ui.Watch(a.router.Path, func(path, _ string) {
-		a.page.Set(routeBase(path))
+		a.page.Set(path)
 		a.openTab(path)
 		a.reloadRoute(path)
 	})
 	ui.Watch(a.page.Get, func(p, _ string) {
 		cur := ui.Untrack(a.router.Path)
-		if p != "" && p != routeBase(cur) {
+		if p != "" && p != cur {
 			a.router.Push(p)
 		}
 	})
