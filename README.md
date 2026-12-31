@@ -22,16 +22,18 @@ Arch Linux AUR 助手，使用 **Go + [MyGo](https://mygo.run/) 原生 UI** 重�
 ## 运行
 
 ```bash
-# 准备旧库副本（勿直接与旧版同时写同一文件）
+# 开发模式：自动准备旧库副本、编译并运行，支持热重载（改代码自动重编译重启）
+./dev.sh
+
+# 其他命令：打包 / 测试 / 格式+vet+测试 / 清理
+./dev.sh build
+./dev.sh test
+./dev.sh check
+
+# 等价的手动步骤
 gzip -dc legacy-db/my_aur_helper.db.gz > /tmp/my_aur_helper.db
-
-# 运行 POC
 go run . -db /tmp/my_aur_helper.db
-
-# 无窗口测试
 go test ./...
-
-# 打包（输出 build/linux-amd64/，含二进制、desktop、deb/rpm/tar.gz、PKGBUILD）
 go tool mygo build
 ```
 
