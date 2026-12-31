@@ -25,7 +25,7 @@ func newToolsPage(a *app) *toolsPage {
 
 // render 渲染维护工具页：标题 + 三个分组卡片，内容超出时内部滚动且隐藏滚动条。
 func (p *toolsPage) render() {
-	ui.Column().Style(s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Gap(10))).Children(func() {
+	ui.Column().Style(sPage).Children(func() {
 		ui.ScrollView().Style(s.Of(s.Width(s.Fill), s.Grow(1), s.Height(0))).Scrollbars(false).Children(func() {
 			ui.Column().Style(s.Of(s.Width(s.Fill), s.Gap(10))).Children(func() {
 				p.renderUpstreamGroup()

@@ -3,7 +3,6 @@ package main
 
 import (
 	"fmt"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -15,8 +14,8 @@ import (
 
 var (
 	sRoot       = s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Direction(s.Horizontal), s.Align(s.Stretch))
-	sMain       = s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Gap(6))
-	sPage       = s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Padding(8, 10, 10, 8), s.Gap(8))
+	sMain       = s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Gap(0))
+	sPage       = s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Padding(0, 10, 10, 8), s.Gap(8))
 	sRow        = s.Of(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center))
 	sRowFill    = s.Of(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center), s.Width(s.Fill))
 	sRowEnd     = s.Of(s.Direction(s.Horizontal), s.Gap(8), s.Justify(s.End))
@@ -38,7 +37,7 @@ var (
 	sStatusBar  = s.Of(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center), s.Width(s.Fill),
 		s.Padding(6, 10), s.Background(s.Palette.Surface), s.BorderWidth(1),
 		s.BorderColor(s.Palette.Border), s.Radius(10))
-	sDash      = s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Padding(12), s.Gap(8))
+	sDash      = s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Padding(0, 10, 10, 8), s.Gap(8))
 	sDashCardV = s.Of(s.Grow(1), s.MinWidth(0), s.Padding(12), s.Gap(8), s.BorderWidth(1),
 		s.BorderColor(s.Palette.Border), s.Radius(10), s.Background(s.Palette.Surface))
 	sDashTitle = s.Of(s.FontSize(13), s.FontWeight(s.Bold))
@@ -76,15 +75,8 @@ func (a *app) taskBar() {
 			ui.Spinner().Style(s.Of(s.Width(16), s.Height(16)))
 			ui.ProgressBar(a.progress).Style(sBar).Label("任务进度")
 		})
-		ui.Text(a.taskText).Style(sMuted)
+		ui.Text(a.taskText).Style(s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Grow(1), s.NoWrap(true)))
 		btn(a, ic.Clear, "取消任务").Disabled(func() bool { return !a.running.Get() }).OnClick(a.stopTask)
-		ui.Spacer()
-		ui.Text(func() string {
-			if a.dbPath == "" {
-				return ""
-			}
-			return "数据库: " + filepath.Base(a.dbPath)
-		}).Tooltip(a.dbPath).Style(sMuted)
 	})
 }
 

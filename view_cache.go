@@ -153,24 +153,9 @@ func (p *cachePage) renderTable() {
 }
 
 func (p *cachePage) renderFooter() {
-	ui.Row().Style(sRowFill).Children(func() {
-		btn(p.a, ic.PagePrev, "上一页").Disabled(func() bool { return p.page.Get() <= 0 }).OnClick(func() {
-			p.page.Update(func(v int) int {
-				if v > 0 {
-					return v - 1
-				}
-				return v
-			})
-		})
-		ui.Text(func() string {
-			return fmt.Sprintf("第 %d / %d 页", p.page.Get()+1, pageTotal(len(p.filtered()), p.pageSize.Get()))
-		})
-		btn(p.a, ic.PageNext, "下一页").Disabled(func() bool {
-			return p.page.Get()+1 >= pageTotal(len(p.filtered()), p.pageSize.Get())
-		}).OnClick(func() { p.page.Update(func(v int) int { return v + 1 }) })
-		ui.Text(func() string {
-			return fmt.Sprintf("共 %d 条 · 已选 %d 条 · 本页 %d 行 / 每页 %d 行",
-				len(p.filtered()), p.chosen.Len(), len(p.pageItems()), p.pageSize.Get())
-		}).Style(sMuted)
-	})
+	pagerFooter(p.a, p.page,
+		func() int { return len(p.filtered()) },
+		func() int { return p.chosen.Len() },
+		func() int { return len(p.pageItems()) },
+		func() int { return p.pageSize.Get() })
 }

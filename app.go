@@ -142,6 +142,7 @@ func (a *app) view() {
 					a.sidebar()
 				}
 			})
+			a.sidebarToggle()
 		})
 		a.syncPageSignal()
 		ui.Column().Style(sMain).Children(func() {

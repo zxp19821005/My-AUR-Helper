@@ -22,7 +22,7 @@ var (
 	sBrand = s.Of(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center),
 		s.Padding(4, 4, 10, 4), s.Width(s.Fill))
 	sBrandCollapsed = s.Of(s.Direction(s.Vertical), s.Align(s.Center), s.Gap(6),
-		s.Padding(2, 0, 6, 0), s.Width(s.Fill))
+		s.Padding(2, 0, 2, 0), s.Width(s.Fill))
 	sNavDivider = s.Of(s.Width(24), s.Height(1), s.Background(s.Palette.Border))
 )
 
@@ -88,13 +88,12 @@ func (a *app) iconToggleBtn(label string, icon *ui.SVG) {
 		})
 }
 
-// sidebarBrand 渲染顶部品牌区：展开时显示名称与副标题，折叠时仅保留图标与展开按钮。
+// sidebarBrand 渲染顶部品牌区：展开时显示名称与副标题，折叠时仅保留图标。
 func (a *app) sidebarBrand() {
 	ui.Dynamic(func() {
 		if a.sidebarCollapsed.Get() {
 			ui.Column().Style(sBrandCollapsed).Children(func() {
 				a.brandLogo()
-				a.iconToggleBtn("展开侧栏", ic.PanelLeftOpen)
 			})
 			return
 		}
@@ -104,8 +103,21 @@ func (a *app) sidebarBrand() {
 				ui.Text("My-AUR-Helper").Style(s.Of(s.FontSize(13), s.FontWeight(s.Bold), s.NoWrap(true)))
 				ui.Text("Arch AUR 管理助手").Style(s.Of(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.NoWrap(true)))
 			})
-			a.iconToggleBtn("折叠侧栏", ic.PanelLeftClose)
 		})
+	})
+}
+
+// sidebarToggle 在侧栏最底部渲染折叠/展开按钮。
+func (a *app) sidebarToggle() {
+	ui.Dynamic(func() {
+		if a.sidebarCollapsed.Get() {
+			ui.Row().Style(s.Of(s.Width(s.Fill), s.Justify(s.Center), s.Padding(4, 0, 0, 0))).Children(func() {
+				a.iconToggleBtn("展开侧栏", ic.PanelLeftOpen)
+			})
+			return
+		}
+		btn(a, ic.PanelLeftClose, "折叠侧栏").OnClick(a.toggleSidebar).Style(s.Of(
+			s.Width(s.Fill), s.Height(32), s.Padding(6, 8)))
 	})
 }
 

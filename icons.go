@@ -69,7 +69,7 @@ func loadIcons() *iconPack {
 		Check: parse("check"), Zap: parse("zap"), List: parse("list"),
 		Wifi: parse("wifi"), Eye: parse("eye"), EyeOff: parse("eye-off"), Wrench: parse("wrench"),
 
-		PageFirst: parse("home"), PagePrev: parse("chevron-left"),
+		PageFirst: parse("skip-back"), PagePrev: parse("chevron-left"),
 		PageNext: parse("chevron-right"), PageLast: parse("skip-forward"),
 		ArrowLeft: parse("arrow-left"), ArrowRight: parse("arrow-right"),
 		ArrowUp: parse("arrow-up"), ArrowDown: parse("arrow-down"),
