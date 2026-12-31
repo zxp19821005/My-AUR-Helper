@@ -9,17 +9,17 @@ import (
 
 const swListCols = "s.software_id, s.pkgname, s.package_type_id, s.checker_type_id, s.is_outdated, " +
 	"a.aur_version, a.last_updated, u.upstream_version, u.last_checked, s.upstream_url, " +
-	"u.upstream_url_status, u.upstream_license_id, a.last_sync_error, u.last_check_error"
+	"u.upstream_url_status, u.upstream_license_id, a.last_sync_error, u.last_check_error, s.language_id"
 
 func scanListEntry(row rowScanner) (model.SoftwareListEntry, error) {
 	var e model.SoftwareListEntry
 	var pkgType, checkerType, outdated int
-	var aurVersion, upstreamVersion, upstreamURL, status, license, aurErr, upErr sql.NullString
+	var aurVersion, upstreamVersion, upstreamURL, status, license, aurErr, upErr, langJSON sql.NullString
 	var aurLast, upLast sql.NullInt64
 	if err := row.Scan(
 		&e.SoftwareID, &e.Pkgname, &pkgType, &checkerType, &outdated,
 		&aurVersion, &aurLast, &upstreamVersion, &upLast, &upstreamURL,
-		&status, &license, &aurErr, &upErr,
+		&status, &license, &aurErr, &upErr, &langJSON,
 	); err != nil {
 		return e, err
 	}
@@ -53,6 +53,9 @@ func scanListEntry(row rowScanner) (model.SoftwareListEntry, error) {
 	}
 	if upErr.Valid {
 		e.UpstreamCheckError = &upErr.String
+	}
+	if langJSON.Valid {
+		e.LanguageIDs = parseLanguageIDs(langJSON.String)
 	}
 	return e, nil
 }

@@ -211,6 +211,7 @@ type SoftwareListEntry struct {
 	UpstreamLicenseID   *string
 	AurSyncError        *string
 	UpstreamCheckError  *string
+	LanguageIDs         []int64
 }
 
 // CacheSoftwareEntry 是缓存列表展示条目（name 为空时从文件名解析 pkgname）。

@@ -9,6 +9,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/zxp19821005/My-AUR-Helper/internal/langinfer"
 	"github.com/zxp19821005/My-AUR-Helper/internal/model"
 	"github.com/zxp19821005/My-AUR-Helper/internal/version"
 )
@@ -62,6 +63,18 @@ func pkgCheckerFilterName(v string) string {
 	return v
 }
 
+func pkgLangFilterName(v string) string {
+	if v == filterAll {
+		return "全部语言"
+	}
+	return v
+}
+
+// langFilterOptions 返回语言筛选下拉选项（固定推断类别）。
+func langFilterOptions() []string {
+	return append([]string{filterAll}, langinfer.Categories...)
+}
+
 // packagesPage 持有软件列表页状态。
 type packagesPage struct {
 	a          *app
@@ -70,6 +83,7 @@ type packagesPage struct {
 	statusF    *ui.Signal[string]
 	typeF      *ui.Signal[string]
 	checkerF   *ui.Signal[string]
+	langF      *ui.Signal[string]
 	page       *ui.Signal[int]
 	chosen     *ui.Set[string]
 	pageSize   *ui.Signal[int]
@@ -84,7 +98,7 @@ func newPackagesPage(a *app) *packagesPage {
 	return &packagesPage{
 		a: a, items: newSliceSignal[model.SoftwareListEntry](),
 		query: ui.NewSignal(""), statusF: ui.NewSignal(filterAll), typeF: ui.NewSignal(filterAll),
-		checkerF: ui.NewSignal(filterAll), page: ui.NewSignal(0), chosen: ui.NewSet[string](),
+		checkerF: ui.NewSignal(filterAll), langF: ui.NewSignal(filterAll), page: ui.NewSignal(0), chosen: ui.NewSet[string](),
 		pageSize: ui.NewSignal(50), tableH: ui.NewSignal(0.0), order: ui.NewSignal(ui.SortOrder{Column: "pkgname"}),
 		errMsg: ui.NewSignal(""), filterOpen: ui.NewSignal(false), quickF: ui.NewSet[string](),
 	}
@@ -129,6 +143,9 @@ func (p *packagesPage) activeFilterCount() int {
 	if p.checkerF.Get() != filterAll {
 		n++
 	}
+	if p.langF.Get() != filterAll {
+		n++
+	}
 	return n
 }
 
@@ -137,8 +154,34 @@ func (p *packagesPage) clearFilters() {
 	p.statusF.Set(filterAll)
 	p.typeF.Set(filterAll)
 	p.checkerF.Set(filterAll)
+	p.langF.Set(filterAll)
 	p.quickF.Clear()
 	p.page.Set(0)
+}
+
+// languageIDsByName 返回指定语言名称对应的枚举 ID 集合。
+func (p *packagesPage) languageIDsByName(name string) map[int64]bool {
+	out := map[int64]bool{}
+	langs, err := p.a.enums.GetLanguages()
+	if err != nil {
+		return out
+	}
+	for _, l := range langs {
+		if strings.EqualFold(l.Name, name) {
+			out[l.ID] = true
+		}
+	}
+	return out
+}
+
+// hasLanguageID 判断软件的语言 ID 列表是否命中任一目标语言。
+func hasLanguageID(ids []int64, want map[int64]bool) bool {
+	for _, id := range ids {
+		if want[id] {
+			return true
+		}
+	}
+	return false
 }
 
 // matchesQuickFilter 判断条目是否命中当前激活的快速筛选（OR 逻辑，无激活条件时通过）。
@@ -170,6 +213,11 @@ func (p *packagesPage) filtered() []model.SoftwareListEntry {
 	_ = p.quickF.Len()
 	q := strings.ToLower(strings.TrimSpace(p.query.Get()))
 	stF, tyF, ckF := p.statusF.Get(), p.typeF.Get(), p.checkerF.Get()
+	langF := p.langF.Get()
+	var langIDs map[int64]bool
+	if langF != filterAll {
+		langIDs = p.languageIDsByName(langF)
+	}
 	out := make([]model.SoftwareListEntry, 0, len(all))
 	for _, it := range all {
 		if stF == "需更新" && !it.IsOutdated {
@@ -182,6 +230,9 @@ func (p *packagesPage) filtered() []model.SoftwareListEntry {
 			continue
 		}
 		if ckF != filterAll && checkerTypeLabel(it.CheckerTypeID) != ckF {
+			continue
+		}
+		if langF != filterAll && !hasLanguageID(it.LanguageIDs, langIDs) {
 			continue
 		}
 		if !p.matchesQuickFilter(it) {

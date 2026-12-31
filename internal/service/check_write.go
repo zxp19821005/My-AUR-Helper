@@ -1,62 +1,19 @@
-// check_write.go 实现检查结果写库：is_outdated 判定、语言解析、单事务更新。
+// check_write.go 实现检查结果写库：is_outdated 判定与单事务更新。
 package service
 
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"strings"
 	"time"
 
 	"github.com/zxp19821005/My-AUR-Helper/internal/version"
 )
 
-// langResolver 将编程语言名称映射到枚举 ID。
-type langResolver struct {
-	byKey map[string]int64
-}
-
-// loadLangResolver 从 enum_programming_languages 构建名称解析表。
-func loadLangResolver(db *sql.DB) *langResolver {
-	r := &langResolver{byKey: map[string]int64{}}
-	rows, err := db.Query("SELECT id, name, COALESCE(short_name, '') FROM enum_programming_languages")
-	if err != nil {
-		return r
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var id int64
-		var name, short string
-		if err := rows.Scan(&id, &name, &short); err != nil {
-			continue
-		}
-		r.byKey[strings.ToLower(name)] = id
-		if short != "" {
-			r.byKey[strings.ToLower(short)] = id
-		}
-	}
-	return r
-}
-
-// resolve 将语言名列表转换为去重后的 ID 列表（保持顺序）。
-func (r *langResolver) resolve(names []string) []int64 {
-	seen := map[int64]bool{}
-	var ids []int64
-	for _, n := range names {
-		id, ok := r.byKey[strings.ToLower(strings.TrimSpace(n))]
-		if !ok || seen[id] {
-			continue
-		}
-		seen[id] = true
-		ids = append(ids, id)
-	}
-	return ids
-}
-
-// writeResults 在单事务内写入 is_outdated、语言与 upstream_info。
+// writeResults 在单事务内写入 is_outdated 与 upstream_info。
+// 语言标签由 AUR 依赖推断维护（见 store.RecomputeAllLanguages），检查不再写入。
 func (s *CheckService) writeResults(ctx context.Context, tasks []checkTask, outcomes map[string]*checkOutcome) error {
 	db := s.Store.DB()
-	resolver := loadLangResolver(db)
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -101,16 +58,6 @@ func (s *CheckService) writeResults(ctx context.Context, tasks []checkTask, outc
 		}
 		if _, err := tx.Exec("UPDATE software_info SET is_outdated=?1 WHERE software_id=?2", boolToInt(outdated), t.sw.SoftwareID); err != nil {
 			return err
-		}
-		// 仅当用户未手动设置语言列表（原为空）时才写入推断语言。
-		if len(t.sw.LanguageIDs) == 0 && len(oc.LanguageNames) > 0 {
-			ids := resolver.resolve(oc.LanguageNames)
-			if len(ids) > 0 {
-				b, _ := json.Marshal(ids)
-				if _, err := tx.Exec("UPDATE software_info SET language_id=?1 WHERE software_id=?2", string(b), t.sw.SoftwareID); err != nil {
-					return err
-				}
-			}
 		}
 		if _, err := tx.Exec(
 			`INSERT INTO upstream_info (software_id, upstream_version, upstream_license_id, last_checked, upstream_url_status, last_check_error)

@@ -50,7 +50,7 @@ var defaultSettings = []defaultSetting{
 var seedLanguages = []struct{ name, short string }{
 	{"Rust", "rs"}, {"TypeScript", "ts"}, {"Python", "py"}, {"Go", "go"},
 	{"C/C++", "c"}, {"Java", "java"}, {"Kotlin", "kt"}, {"C#", "cs"},
-	{"Ruby", "rb"}, {"PHP", "php"},
+	{"Ruby", "rb"}, {"PHP", "php"}, {"Electron", "el"}, {"Dart", "da"},
 }
 
 var seedLicenses = []struct{ spdx, full string }{

@@ -108,9 +108,15 @@ func (s *SoftwareService) AddSoftware(in SoftwareFormInput) (int64, error) {
 }
 
 // UpdateSoftware 更新软件包（要求提供 software_id）。
+// LanguageIDs 为 nil 时保留现有语言（编辑表单不涉及语言字段），显式空切片才清空。
 func (s *SoftwareService) UpdateSoftware(in SoftwareFormInput) error {
 	if in.SoftwareID == nil {
 		return apperr.New(apperr.CodeInvalidInput, "缺少 softwareId")
+	}
+	if in.LanguageIDs == nil {
+		if cur, err := s.Store.GetSoftwareByName(in.Pkgname); err == nil && cur != nil {
+			in.LanguageIDs = cur.LanguageIDs
+		}
 	}
 	sw := in.toSoftware(in.SoftwareID, false)
 	return s.Store.UpsertSoftware(&sw)

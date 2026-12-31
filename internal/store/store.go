@@ -46,6 +46,7 @@ func (s *Store) Initialize() error {
 		s.migrateDropLogsTable,
 		s.migrateGithubTagCache,
 		s.seedDefaults,
+		s.RecomputeAllLanguages,
 	}
 	for _, step := range steps {
 		if err := step(); err != nil {

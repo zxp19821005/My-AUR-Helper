@@ -26,7 +26,12 @@ func (s *Store) UpsertAurInfo(info *model.AurInfo) error {
 		info.SoftwareID, info.Pkgdesc, info.AurVersion, info.LicenseID, info.LastUpdated,
 		info.Depends, info.MakeDepends, info.OptDepends, outOfDate, info.LastSyncError,
 	)
-	return dbErr(err)
+	if err != nil {
+		return dbErr(err)
+	}
+	// 依赖更新后同步重算该软件的语言标签（推断失败不影响 AUR 写入结果）。
+	_ = s.applyInferredLanguage(info)
+	return nil
 }
 
 // MarkAurSyncError 仅记录 AUR 同步失败原因（保留原有版本等字段）。

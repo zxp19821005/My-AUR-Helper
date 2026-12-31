@@ -529,6 +529,43 @@ func TestColumnsAutoWidthAndDetailDialog(t *testing.T) {
 	}
 }
 
+// TestPackagesLanguageFilter 校验工具栏语言下拉：按依赖推断出的语言筛选软件，
+// 且语言筛选计入激活条件并可一键清除。
+func TestPackagesLanguageFilter(t *testing.T) {
+	a, st := newTestApp(t)
+	sw, err := st.GetSoftwareByName("demo-bin")
+	if err != nil || sw == nil {
+		t.Fatal(err)
+	}
+	dep := `["electron32-bin","gtk3"]`
+	if err := st.UpsertAurInfo(&model.AurInfo{SoftwareID: sw.SoftwareID, Depends: &dep}); err != nil {
+		t.Fatal(err)
+	}
+	tt := ui.NewTester(a.view, 1400, 950)
+	tt.Frame()
+	a.router.Push("/packages")
+	tt.Frame()
+	if !tt.HasText("全部语言") {
+		t.Fatalf("工具栏缺少语言筛选下拉: %v", tt.Texts())
+	}
+	a.pkgP.langF.Set("Electron")
+	tt.Frame()
+	if !tt.HasText("共 1 条") || !tt.HasText("demo-bin") || tt.HasText("alpha") {
+		t.Fatalf("按 Electron 筛选结果不符: %v", tt.Texts())
+	}
+	if a.pkgP.activeFilterCount() != 1 || !tt.HasText("清除筛选条件") {
+		t.Fatalf("语言筛选应计入激活条件并显示清除按钮: count=%d texts=%v", a.pkgP.activeFilterCount(), tt.Texts())
+	}
+	a.pkgP.clearFilters()
+	tt.Frame()
+	if !tt.HasText("共 2 条") {
+		t.Fatalf("清除筛选后应恢复全部 2 条: %v", tt.Texts())
+	}
+	if w := tt.OwnedWrites(); len(w) != 0 {
+		t.Fatalf("存在响应式写入违规: %v", w)
+	}
+}
+
 // TestPackagesFilterLabelsPanelAndClear 校验三个筛选下拉的明确“全部”文案、
 // 筛选按钮弹出快速筛选面板，以及筛选后出现清除筛选图标并可一键清除。
 func TestPackagesFilterLabelsPanelAndClear(t *testing.T) {
