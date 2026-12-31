@@ -51,6 +51,7 @@ go tool mygo build
 
 ## 文档
 
+- [`docs/DEV_RULES.md`](docs/DEV_RULES.md)：开发协作规则（禁止自行编译/安装/启动程序；`dev.sh` 热重载说明）
 - [`docs/MIGRATION_SPEC.md`](docs/MIGRATION_SPEC.md)：从旧版迁移的完整规范（DB schema、版本规则、checker、GraphQL 约束、命令清单、移植顺序）
 - [`docs/TEST_SEMANTICS.md`](docs/TEST_SEMANTICS.md)：旧版 167 个单元测试的行为基线
 - [`docs/P0_REPORT.md`](docs/P0_REPORT.md)：P0 验证结果与结论
