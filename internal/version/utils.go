@@ -2,13 +2,27 @@
 package version
 
 import (
+	"regexp"
 	"strings"
 )
 
+var rePrereleaseSeparator = regexp.MustCompile(`(?i)[._-](alpha|beta|rc|pre|dev)`)
+
+// normalizePrereleaseSeparator 将预发布关键词前的分隔符（- . _）统一为 "_"，
+// 使 "1.0.0.beta.1" 与上游 "1.0.0-beta.1" 这类写法得到一致的比较结果。
+func normalizePrereleaseSeparator(v string) string {
+	return rePrereleaseSeparator.ReplaceAllStringFunc(v, func(s string) string {
+		if s[0] == '_' {
+			return s
+		}
+		return "_" + s[1:]
+	})
+}
+
 // CompareVersions 比较 AUR 版本与上游版本（保留 epoch、pkgrel 与 git describe 修订号）。
 func CompareVersions(aurVersion, upstreamVersion string) Comparison {
-	aurRaw := strings.TrimSpace(aurVersion)
-	upstreamRaw := strings.TrimSpace(upstreamVersion)
+	aurRaw := normalizePrereleaseSeparator(strings.TrimSpace(aurVersion))
+	upstreamRaw := normalizePrereleaseSeparator(strings.TrimSpace(upstreamVersion))
 
 	// git describe 快路径：保留 rN 与 hash 组件，否则 -git 包永远判 Equal。
 	if hasGitDescribeMetadata(aurRaw) && hasGitDescribeMetadata(upstreamRaw) {

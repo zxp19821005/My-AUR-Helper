@@ -54,7 +54,7 @@ func (r *langResolver) resolve(names []string) []int64 {
 }
 
 // writeResults 在单事务内写入 is_outdated、语言与 upstream_info。
-func (s *CheckService) writeResults(ctx context.Context, tasks []checkTask, outcomes map[string]*checkOutcome, aurVersions map[int64]string, aurFlagged map[int64]struct{}) error {
+func (s *CheckService) writeResults(ctx context.Context, tasks []checkTask, outcomes map[string]*checkOutcome) error {
 	db := s.Store.DB()
 	resolver := loadLangResolver(db)
 	tx, err := db.BeginTx(ctx, nil)
@@ -86,9 +86,14 @@ func (s *CheckService) writeResults(ctx context.Context, tasks []checkTask, outc
 		}
 		outdated := false
 		if versionArg != nil {
-			if aurVer, ok := aurVersions[t.sw.SoftwareID]; ok {
-				_, flagged := aurFlagged[t.sw.SoftwareID]
-				outdated = version.IsOutdatedWithAurSignal(aurVer, trimmed, flagged, t.sw.Pkgname)
+			// 写入时重新读取最新 AUR 版本，避免并行 AUR 同步/更新后仍按旧快照判定。
+			var aurVer sql.NullString
+			var aurFlag sql.NullInt64
+			err := tx.QueryRow(
+				"SELECT aur_version, out_of_date FROM aur_info WHERE software_id=?1", t.sw.SoftwareID,
+			).Scan(&aurVer, &aurFlag)
+			if err == nil && aurVer.Valid && strings.TrimSpace(aurVer.String) != "" {
+				outdated = version.IsOutdatedWithAurSignal(aurVer.String, trimmed, aurFlag.Valid && aurFlag.Int64 == 1, t.sw.Pkgname)
 			} else {
 				// 无 AUR 版本时一律标记为需要关注。
 				outdated = true

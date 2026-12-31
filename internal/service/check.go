@@ -179,14 +179,6 @@ func (s *CheckService) runCheck(ctx context.Context, sws []model.SoftwareInfo) (
 		return []CheckItemResult{}, nil
 	}
 	s = s.withFreshSettings()
-	aurVersions, err := s.Store.GetAurVersionsMap()
-	if err != nil {
-		return nil, err
-	}
-	aurFlagged, err := s.Store.GetAurOutOfDateIDs()
-	if err != nil {
-		return nil, err
-	}
 	tasks, repoGroups := buildTasks(sws)
 	outcomes := make(map[string]*checkOutcome, len(tasks))
 	skip := make([]bool, len(tasks))
@@ -247,7 +239,7 @@ func (s *CheckService) runCheck(ctx context.Context, sws []model.SoftwareInfo) (
 	s.fillMissingCaches(ctx, tasks, outcomes, coveredRepos)
 
 	// 阶段 7–11：计算 is_outdated、解析语言并写库。
-	if err := s.writeResults(ctx, tasks, outcomes, aurVersions, aurFlagged); err != nil {
+	if err := s.writeResults(ctx, tasks, outcomes); err != nil {
 		return nil, err
 	}
 

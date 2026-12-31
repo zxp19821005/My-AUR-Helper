@@ -181,6 +181,20 @@ func TestT046NormalizationStripsTagNoise(t *testing.T) {
 	}
 }
 
+func TestAurDotPrereleaseMatchesUpstreamDash(t *testing.T) {
+	const aurVer = "1.0.0.beta.151.r0.g6381476-1"
+	const upstreamVer = "1.0.0-beta.151.r0.g6381476"
+	if IsOutdatedWithAurSignal(aurVer, upstreamVer, false, "18xx-maker-git") {
+		t.Fatalf("分隔符不同但版本相同的 AUR 包不应判过时: %s vs %s", aurVer, upstreamVer)
+	}
+	if CompareVersions(aurVer, upstreamVer) == LessThan {
+		t.Fatalf("比较结果不应为 LessThan: %s vs %s", aurVer, upstreamVer)
+	}
+	if CompareVersions("1.0.0-beta.151", "1.0.0.beta.151") != Equal {
+		t.Fatal("- 与 . 分隔的等值版本应判 Equal")
+	}
+}
+
 func TestT047AurUpdateClearsOutdated(t *testing.T) {
 	if IsOutdatedWithAurSignal("3.0.9-1", "3.0.9", false, "calmly-writer-bin") {
 		t.Error("AUR 版本已追平不应判过时")
