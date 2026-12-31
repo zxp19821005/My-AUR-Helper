@@ -61,17 +61,13 @@ func (p *settingsPage) renderThemeSettings() {
 func themeCard(p *settingsPage, opt themeOption) {
 	ui.Dynamic(func() {
 		selected := normalizeThemeKey(p.draft(themeSettingKey).Get()) == opt.key
-		var b ui.Element
+		b := ui.Button("").Label(opt.label).Tooltip("切换到 " + opt.label)
+		b.Style(s.Of(
+			s.Grow(1), s.Padding(8, 10), s.Background(s.Transparent), s.BorderWidth(1),
+			s.BorderColor(s.Palette.Border), s.Hover(s.Background(s.Palette.SurfaceHover))))
 		if selected {
-			b = ui.PrimaryButton("")
-		} else {
-			b = ui.Button("")
-			b.Style(s.Of(
-				s.Background(s.Transparent), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
-				s.Hover(s.Background(s.Palette.SurfaceHover))))
+			b.Style(s.Of(s.BorderColor(s.Palette.Accent), s.TextColor(s.Palette.Accent)))
 		}
-		b.Label(opt.label).Tooltip("切换到 " + opt.label)
-		b.Style(s.Of(s.Grow(1), s.Padding(8, 10)))
 		b.Children(func() {
 			ui.Row().Style(s.Of(s.Direction(s.Horizontal), s.Gap(5), s.Align(s.Center))).Children(func() {
 				swatches := themeSwatches(opt)
