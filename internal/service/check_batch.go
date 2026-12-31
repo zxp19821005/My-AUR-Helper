@@ -76,7 +76,13 @@ func (s *CheckService) batchCheck(ctx context.Context, tasks []checkTask) (map[s
 				tags = cache.Snapshot.Tags
 			}
 			data := EncodeCacheSnapshot(tags, cache.Snapshot.Releases)
-			_ = s.Store.UpsertCache(key[0], key[1], len(tags), data, nil)
+			var cachedVer *string
+			if len(cache.Snapshot.Releases) > 0 && cache.Snapshot.Releases[0].TagName != "" {
+				v := checker.CleanVersion(cache.Snapshot.Releases[0].TagName)
+				cachedVer = &v
+			}
+			_ = s.Store.UpsertCache(key[0], key[1], len(tags), data, cachedVer)
+			logging.Infof("cache", "[GitHub Cache] 写入 %s/%s 缓存：%d 个 tag，版本 %s", key[0], key[1], len(tags), optLogStr(cachedVer))
 			covered[key] = true
 		}
 		for i, t := range ghTasks {

@@ -10,6 +10,7 @@ import (
 	"github.com/zxp19821005/My-AUR-Helper/internal/checker"
 	"github.com/zxp19821005/My-AUR-Helper/internal/checker/github"
 	"github.com/zxp19821005/My-AUR-Helper/internal/httpclient"
+	"github.com/zxp19821005/My-AUR-Helper/internal/logging"
 	"github.com/zxp19821005/My-AUR-Helper/internal/store"
 )
 
@@ -77,20 +78,24 @@ func fetchLatestGitHubVersion(ctx context.Context, client *http.Client, owner, r
 func CheckAndExtendCache(ctx context.Context, st *store.Store, client *http.Client, owner, repo string, regex *string, token string) CacheOutcome {
 	row, err := st.GetCache(owner, repo)
 	if err != nil || row == nil {
+		logging.Infof("cache", "[GitHub Cache] %s/%s 无缓存，进入网络检查", owner, repo)
 		return CacheOutcome{State: CacheMiss}
 	}
 	tags := store.DecodeTags(row.DataJSON)
 	ttl, _ := st.GetCacheTTLSeconds()
-	if time.Now().Unix()-row.LastSyncedAt <= ttl {
+	if ttl > 0 && time.Now().Unix()-row.LastSyncedAt <= ttl {
+		logging.Infof("cache", "[GitHub Cache] %s/%s 缓存命中（%d 个 tag，TTL=%ds），跳过网络请求", owner, repo, len(tags), ttl)
 		return CacheOutcome{State: CacheHit, Tags: tags, DataJSON: row.DataJSON, CachedVersion: row.CachedVersion}
 	}
 	latest := fetchLatestGitHubVersion(ctx, client, owner, repo, token)
 	if latest == nil {
 		_ = st.DeleteCache(owner, repo)
+		logging.Infof("cache", "[GitHub Cache] %s/%s 无法获取最新 release，已清除缓存并进入网络检查", owner, repo)
 		return CacheOutcome{State: CacheDeleted}
 	}
 	if row.CachedVersion != nil && *row.CachedVersion == *latest {
 		_ = st.UpsertCache(owner, repo, row.TagCount, row.DataJSON, row.CachedVersion)
+		logging.Infof("cache", "[GitHub Cache] %s/%s 缓存过期但版本一致(%s)，顺延 TTL 并复用缓存", owner, repo, *latest)
 		return CacheOutcome{State: CacheExtend, Tags: tags, DataJSON: row.DataJSON, CachedVersion: row.CachedVersion}
 	}
 	newVer := store.RecomputeVersionFromCache(row.DataJSON, regex)
@@ -99,6 +104,7 @@ func CheckAndExtendCache(ctx context.Context, st *store.Store, client *http.Clie
 		stored = latest
 	}
 	_ = st.UpsertCache(owner, repo, row.TagCount, row.DataJSON, stored)
+	logging.Infof("cache", "[GitHub Cache] %s/%s 缓存已过期且版本变化，更新缓存版本为 %s，进入网络检查", owner, repo, *stored)
 	return CacheOutcome{State: CacheRecalculate, Tags: tags, DataJSON: row.DataJSON, CachedVersion: row.CachedVersion, NewVersion: stored}
 }
 

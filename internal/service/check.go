@@ -12,6 +12,7 @@ import (
 	"github.com/zxp19821005/My-AUR-Helper/internal/checker/factory"
 	"github.com/zxp19821005/My-AUR-Helper/internal/checker/github"
 	"github.com/zxp19821005/My-AUR-Helper/internal/httpclient"
+	"github.com/zxp19821005/My-AUR-Helper/internal/logging"
 	"github.com/zxp19821005/My-AUR-Helper/internal/model"
 	"github.com/zxp19821005/My-AUR-Helper/internal/store"
 )
@@ -194,10 +195,12 @@ func (s *CheckService) runCheck(ctx context.Context, sws []model.SoftwareInfo) (
 		}
 		return repoKeys[i][1] < repoKeys[j][1]
 	})
+	hitRepos, hitPkgs := 0, 0
 	for _, key := range repoKeys {
 		indices := repoGroups[key]
 		cacheOut := CheckAndExtendCache(ctx, s.Store, s.GitHubClient, key[0], key[1], nil, s.Tokens.GitHubToken)
-		if cacheOut.State != CacheHit && cacheOut.State != CacheExtend && cacheOut.State != CacheRecalculate {
+		// 仅 Hit/Extend 可直接复用缓存；Recalculate 表示上游版本已变化，必须重新走网络检查。
+		if cacheOut.State != CacheHit && cacheOut.State != CacheExtend {
 			continue
 		}
 		if len(cacheOut.Tags) == 0 {
@@ -221,6 +224,11 @@ func (s *CheckService) runCheck(ctx context.Context, sws []model.SoftwareInfo) (
 			outcomes[tasks[idx].sw.Pkgname] = &checkOutcome{Version: v}
 			skip[idx] = true
 		}
+		hitRepos++
+		hitPkgs += len(indices)
+	}
+	if hitRepos > 0 || len(repoKeys) > 0 {
+		logging.Infof("check", "[GitHub Cache] 缓存命中/顺延 %d/%d 个仓库，%d 个包直接使用缓存，其余进入网络检查", hitRepos, len(repoKeys), hitPkgs)
 	}
 
 	// 阶段 6：网络批量检查（GraphQL 优先 + REST 回落 + Browser 并发上限）。

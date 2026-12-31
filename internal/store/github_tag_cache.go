@@ -9,10 +9,10 @@ import (
 	"github.com/zxp19821005/My-AUR-Helper/internal/model"
 )
 
-// DefaultCacheTTLSeconds 默认缓存失效时间（秒，24h）。
-const DefaultCacheTTLSeconds int64 = 86400
+// DefaultCacheTTLSeconds 默认缓存失效时间（秒，1h）。
+const DefaultCacheTTLSeconds int64 = 3600
 
-// GetCacheTTLSeconds 读取 settings.github_cache_ttl，缺失或非法回落 86400。
+// GetCacheTTLSeconds 读取 settings.github_cache_ttl，缺失或非法回落 3600。
 func (s *Store) GetCacheTTLSeconds() (int64, error) {
 	var raw string
 	err := s.db.QueryRow("SELECT value FROM settings WHERE key = 'github_cache_ttl'").Scan(&raw)

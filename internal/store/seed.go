@@ -24,6 +24,7 @@ var defaultSettings = []defaultSetting{
 	{"gitlab_token", "", "GitLab Personal Access Token（用于提高 API 速率限制）", "checker"},
 	{"http_timeout", "30", "HTTP 请求超时时间（秒）", "checker"},
 	{"http_retry_count", "2", "HTTP 请求失败重试次数", "checker"},
+	{"github_cache_ttl", "3600", "GitHub tags 缓存有效期（秒），默认 3600", "checker"},
 	{"list_page_size_software", "auto", "软件管理列表每页显示行数", "list"},
 	{"list_page_size_update", "auto", "软件更新列表每页显示行数", "list"},
 	{"list_page_size_backup", "auto", "备份管理列表每页显示行数", "list"},
