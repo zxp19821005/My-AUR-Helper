@@ -55,7 +55,6 @@ StartupWMClass=my-aur-helper
 - 旧库兼容指标：`list_software_view` 2030 条、`is_outdated` 302 条，与旧版一致。
 - `pacman -Qp` 与包内文件清单校验通过。
 - GitHub dependabot 提示的低危间接依赖 `github.com/cloudflare/circl v1.6.2` 已升级至 `v1.6.3`（commit `47ad821`），并重新执行 `./dev.sh install` 使本机安装版本与仓库一致。
-- GitHub dependabot 提示的低危间接依赖 `github.com/cloudflare/circl v1.6.2` 已升级至 `v1.6.3`（commit `47ad821`），并重新执行 `./dev.sh install` 使本机安装版本与仓库一致。
 
 ## 5. 待观察项（日常使用一周无回归）
 
