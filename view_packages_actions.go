@@ -95,7 +95,7 @@ func (p *packagesPage) renderRowActions(it model.SoftwareListEntry) {
 		rowActionBtn(ic.Edit, "软件编辑", nil, func() {
 			p.a.pkgForm.openEdit(name, p.reload)
 		})
-		rowActionBtn(ic.RefreshCcw, "从AUR同步", func() bool { return p.a.running.Get() }, func() {
+		rowActionBtn(ic.RefreshCcw, "从AUR同步", nil, func() {
 			c := ui.Current()
 			p.a.startTask(c, "同步 AUR 信息："+name+"…", func(ctx context.Context, report func(string, float64)) string {
 				defer p.a.withSyncStages(report)()
@@ -106,7 +106,7 @@ func (p *packagesPage) renderRowActions(it model.SoftwareListEntry) {
 				return fmt.Sprintf("AUR 信息更新完成：成功 %d，失败 %d", res.Updated, res.Failed)
 			})
 		})
-		rowActionBtn(ic.Search, "更新上游信息", func() bool { return p.a.running.Get() }, func() {
+		rowActionBtn(ic.Search, "更新上游信息", nil, func() {
 			runCheckTask(p.a, ui.Current(), []string{name})
 		})
 		rowActionBtn(ic.Delete, "删除", nil, func() {
