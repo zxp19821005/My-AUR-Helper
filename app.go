@@ -80,7 +80,7 @@ type app struct {
 func newApp(st *store.Store, dbPath string, cacheMgr *cache.Manager) *app {
 	btnMode := buttonModeBoth
 	themeKey := themeDark
-	collapsed := false
+	collapsed := true
 	if st != nil {
 		btnMode = loadButtonMode(st)
 		themeKey = loadThemeSetting(st)
@@ -144,7 +144,7 @@ func (a *app) view() {
 			})
 		})
 		a.syncPageSignal()
-		ui.Column().Style(sPage).Children(func() {
+		ui.Column().Style(sMain).Children(func() {
 			a.tabBar()
 			a.router.View(func(r *ui.Route) {
 				switch {

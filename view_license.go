@@ -96,7 +96,6 @@ func (p *licensePage) render() {
 	ui.Dynamic(func() {
 		_ = p.items.Get()
 		ui.Column().Style(sPage).Children(func() {
-			pageHeader(ic.Licenses, "许可证管理", "enum_licenses：SPDX 标识与全称", nil)
 			p.renderToolbar()
 			ui.Show(func() bool { return p.errMsg.Get() != "" }, func() {
 				ui.Text(p.errMsg).Style(sDanger)

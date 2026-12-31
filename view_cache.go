@@ -107,7 +107,6 @@ func (p *cachePage) render() {
 		_ = p.items.Get()
 		_ = p.chosen.Len()
 		ui.Column().Style(sPage).Children(func() {
-			pageHeader(ic.Cache, "缓存管理", "pacman/paru/yay 缓存包记录、备份与缓存清理", nil)
 			p.renderToolbar()
 			p.renderTable()
 			p.renderFooter()

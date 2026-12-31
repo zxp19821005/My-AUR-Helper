@@ -15,7 +15,8 @@ import (
 
 var (
 	sRoot       = s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Direction(s.Horizontal), s.Align(s.Stretch))
-	sPage       = s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Padding(16), s.Gap(10))
+	sMain       = s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Gap(6))
+	sPage       = s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Padding(8, 10, 10, 8), s.Gap(8))
 	sRow        = s.Of(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center))
 	sRowFill    = s.Of(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center), s.Width(s.Fill))
 	sRowEnd     = s.Of(s.Direction(s.Horizontal), s.Gap(8), s.Justify(s.End))
@@ -84,28 +85,6 @@ func (a *app) taskBar() {
 			}
 			return "数据库: " + filepath.Base(a.dbPath)
 		}).Tooltip(a.dbPath).Style(sMuted)
-	})
-}
-
-// pageHeader 返回统一页面标题 + 说明 + 右侧操作区的横向容器。
-func pageHeader(icon *ui.SVG, title, subtitle string, actions func()) {
-	ui.Row().Style(s.Of(s.Direction(s.Horizontal), s.Width(s.Fill), s.Align(s.Center), s.Gap(12))).Children(func() {
-		if icon != nil {
-			ui.Column().Style(s.Of(s.Width(36), s.Height(36), s.Align(s.Center), s.Justify(s.Center),
-				s.Background(s.Palette.Accent.Alpha(0.16)), s.Radius(10))).Children(func() {
-				ui.Icon(icon).Style(s.Of(s.Width(20), s.Height(20), s.TextColor(s.Palette.Accent)))
-			})
-		}
-		ui.Column().Style(s.Of(s.Gap(2))).Children(func() {
-			ui.Text(title).Style(sTitle)
-			if subtitle != "" {
-				ui.Text(subtitle).Style(sMuted)
-			}
-		})
-		ui.Spacer()
-		if actions != nil {
-			ui.Row().Style(sRow).Children(actions)
-		}
 	})
 }
 

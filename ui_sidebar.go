@@ -46,18 +46,18 @@ var navItems = []sidebarItem{
 	{"/logs", "日志查看", "工具与管理", ic.Logs},
 }
 
-// loadSidebarCollapsed 从数据库读取侧栏折叠状态，缺失时为展开。
+// loadSidebarCollapsed 从数据库读取侧栏折叠状态，缺失时默认折叠。
 func loadSidebarCollapsed(st interface {
 	GetSettingValue(key string) (string, bool)
 }) bool {
 	if st == nil {
-		return false
+		return true
 	}
 	if v, ok := st.GetSettingValue(sidebarCollapsedSettingKey); ok {
 		v = strings.TrimSpace(v)
 		return v == "true" || v == "1"
 	}
-	return false
+	return true
 }
 
 // toggleSidebar 切换侧栏折叠状态并持久化。

@@ -105,7 +105,6 @@ func (p *logsPage) render() {
 	ui.Dynamic(func() {
 		_ = p.entries.Get()
 		ui.Column().Style(sPage).Children(func() {
-			pageHeader(ic.Logs, "日志查看", p.info.Get(), nil)
 			p.renderToolbar()
 			ui.Show(func() bool { return p.errMsg.Get() != "" }, func() {
 				ui.Text(p.errMsg).Style(sDanger)

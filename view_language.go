@@ -94,7 +94,6 @@ func (p *languagePage) render() {
 	ui.Dynamic(func() {
 		_ = p.items.Get()
 		ui.Column().Style(sPage).Children(func() {
-			pageHeader(ic.Languages, "编程语言管理", "enum_programming_languages：语言名称与简称", nil)
 			p.renderToolbar()
 			ui.Show(func() bool { return p.errMsg.Get() != "" }, func() {
 				ui.Text(p.errMsg).Style(sDanger)

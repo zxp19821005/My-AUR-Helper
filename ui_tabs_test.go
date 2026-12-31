@@ -11,8 +11,24 @@ func TestSidebarCollapseToggleAndPersistence(t *testing.T) {
 	a, st := newTestApp(t)
 	tt := ui.NewTester(a.view, 1400, 950)
 	tt.Frame()
+	if !a.sidebarCollapsed.Peek() {
+		t.Fatal("默认应为折叠状态")
+	}
+	if tt.HasText("主要页面") {
+		t.Fatalf("折叠态不应显示分组标题: %v", tt.Texts())
+	}
+	if err := tt.Click("展开侧栏"); err != nil {
+		t.Fatalf("点击展开按钮失败: %v", err)
+	}
+	tt.Frame()
 	if a.sidebarCollapsed.Peek() {
-		t.Fatal("默认应为展开状态")
+		t.Fatal("点击后应展开侧栏")
+	}
+	if !tt.HasText("主要页面") {
+		t.Fatalf("展开后应显示分组标题: %v", tt.Texts())
+	}
+	if v, ok := st.GetSettingValue(sidebarCollapsedSettingKey); !ok || v != "false" {
+		t.Fatalf("展开状态未持久化: ok=%v v=%q", ok, v)
 	}
 	if err := tt.Click("折叠侧栏"); err != nil {
 		t.Fatalf("点击折叠按钮失败: %v", err)
@@ -33,16 +49,6 @@ func TestSidebarCollapseToggleAndPersistence(t *testing.T) {
 	tt.Frame()
 	if a.router.Path() != "/packages" {
 		t.Fatalf("折叠态导航路由错误: %q", a.router.Path())
-	}
-	if err := tt.Click("展开侧栏"); err != nil {
-		t.Fatalf("点击展开按钮失败: %v", err)
-	}
-	tt.Frame()
-	if a.sidebarCollapsed.Peek() {
-		t.Fatal("点击后应展开侧栏")
-	}
-	if v, _ := st.GetSettingValue(sidebarCollapsedSettingKey); v != "false" {
-		t.Fatalf("展开状态未持久化: %q", v)
 	}
 }
 

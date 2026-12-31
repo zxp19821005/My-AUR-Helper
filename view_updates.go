@@ -107,7 +107,6 @@ func (p *updatesPage) render() {
 		_ = p.items.Get()
 		_ = p.chosen.Len()
 		ui.Column().Style(sPage).Children(func() {
-			pageHeader(ic.Updates, "软件更新", "对 is_outdated=1 的软件包预览 diff 并写回本地 PKGBUILD（不改数据库）", nil)
 			p.renderToolbar()
 			ui.Show(func() bool { return p.errMsg.Get() != "" }, func() {
 				ui.Text(p.errMsg).Style(sDanger)

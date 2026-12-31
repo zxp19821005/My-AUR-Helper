@@ -174,7 +174,6 @@ func (p *packagesPage) render() {
 		_ = p.items.Get()
 		_ = p.chosen.Len()
 		ui.Column().Style(sPage).Children(func() {
-			pageHeader(ic.Packages, "软件管理", "跟踪的 AUR 软件包、上游版本与检查状态", nil)
 			p.renderToolbar()
 			p.renderTable()
 			p.renderFooter()

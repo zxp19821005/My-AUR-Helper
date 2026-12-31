@@ -120,7 +120,7 @@ func TestPackagesSearchAndDetail(t *testing.T) {
 	}
 	a.router.Push("/packages/demo-bin")
 	tt.Frame()
-	for _, want := range []string{"软件详情", "基本信息", "检查状态", "版本信息", "许可证与语言"} {
+	for _, want := range []string{"详情: demo-bin", "基本信息", "检查状态", "版本信息", "许可证与语言"} {
 		if !tt.HasText(want) {
 			t.Fatalf("详情页缺少 %q: %v", want, tt.Texts())
 		}

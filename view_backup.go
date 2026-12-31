@@ -133,7 +133,6 @@ func (p *backupPage) render() {
 		_ = p.items.Get()
 		_ = p.chosen.Len()
 		ui.Column().Style(sPage).Children(func() {
-			pageHeader(ic.Backup, "备份管理", "本地备份的 pacman 包记录、目录扫描、去重与安装", nil)
 			p.renderToolbar()
 			p.renderTable()
 			p.renderFooter()

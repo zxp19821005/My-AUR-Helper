@@ -26,7 +26,6 @@ func newToolsPage(a *app) *toolsPage {
 // render 渲染维护工具页：标题 + 三个分组卡片，内容超出时内部滚动且隐藏滚动条。
 func (p *toolsPage) render() {
 	ui.Column().Style(s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Gap(10))).Children(func() {
-		pageHeader(ic.Wrench, "维护工具", "上游 URL 校验、AUR 搜索、GitHub tags 缓存与系统包查询", nil)
 		ui.ScrollView().Style(s.Of(s.Width(s.Fill), s.Grow(1), s.Height(0))).Scrollbars(false).Children(func() {
 			ui.Column().Style(s.Of(s.Width(s.Fill), s.Gap(10))).Children(func() {
 				p.renderUpstreamGroup()

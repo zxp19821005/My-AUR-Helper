@@ -99,7 +99,6 @@ func (p *settingsPage) draft(key string) *ui.Signal[string] {
 
 func (p *settingsPage) render() {
 	ui.Column().Style(sPage).Children(func() {
-		pageHeader(ic.Settings, "设置", "修改后点击各分类底部的「保存」，日志与缓存设置保存后立即生效", nil)
 		ui.Show(func() bool { return p.msg.Get() != "" }, func() {
 			ui.Text(p.msg).Style(sMuted)
 		})

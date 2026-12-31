@@ -2,6 +2,7 @@
 package main
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/zxp19821005/My-AUR-Helper/internal/model"
@@ -33,7 +34,7 @@ func (p *dashboardPage) render() {
 	ui.Dynamic(func() {
 		_ = p.stats.Get()
 		ui.Column().Style(sDash).Children(func() {
-			pageHeader(ic.Dashboard, "仪表盘", "软件包、备份、缓存与代理的总览", func() {
+			ui.Row().Style(s.Of(s.Direction(s.Horizontal), s.Width(s.Fill), s.Justify(s.End))).Children(func() {
 				btn(p.a, ic.Refresh, "刷新").OnClick(p.reload)
 			})
 			if msg := p.err.Get(); msg != "" {

@@ -77,7 +77,7 @@ func (d *detailPage) render(pkgname string) {
 	ui.Dynamic(func() {
 		_ = d.detail.Get()
 		ui.Column().Style(sPage).Children(func() {
-			pageHeader(ic.Packages, "软件详情", "包名: "+pkgname, func() {
+			ui.Row().Style(sRowFill).Children(func() {
 				btn(d.a, ic.ArrowLeft, "返回列表").OnClick(func() { d.a.router.Push("/packages") })
 			})
 			ui.Show(func() bool { return d.errMsg.Get() != "" }, func() {

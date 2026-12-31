@@ -99,7 +99,7 @@ func (p *proxyPage) render() {
 		_ = p.items.Get()
 		_ = p.chosen.Len()
 		ui.Column().Style(sPage).Children(func() {
-			pageHeader(ic.Proxy, "代理设置", "管理 GitHub 下载/克隆/原始内容/SSH 代理源与连通性测试", func() {
+			ui.Row().Style(sRowFill).Children(func() {
 				btn(p.a, ic.Download, "抓取代理源").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
 					c := ui.Current()
 					p.a.startTask(c, "抓取代理源…", func(ctx context.Context, report func(string, float64)) string {
