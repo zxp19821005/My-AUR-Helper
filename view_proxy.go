@@ -2,7 +2,6 @@
 package main
 
 import (
-	"context"
 	"fmt"
 	"strings"
 
@@ -100,48 +99,6 @@ func (p *proxyPage) render() {
 		_ = p.items.Get()
 		_ = p.chosen.Len()
 		ui.Column().Style(sPage).Children(func() {
-			ui.Row().Style(sRowFill).Children(func() {
-				btn(p.a, ic.Download, "抓取代理源").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
-					c := ui.Current()
-					p.a.startTask(c, "抓取代理源…", func(ctx context.Context, report func(string, float64)) string {
-						report("正在抓取代理源…", 0.3)
-						n, err := p.a.proxy.FetchProxySources(ctx)
-						if err != nil {
-							return "抓取失败: " + err.Error()
-						}
-						return fmt.Sprintf("抓取完成，写入 %d 条代理", n)
-					})
-				})
-				btn(p.a, ic.Download, "下载并解析").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
-					c := ui.Current()
-					p.a.startTask(c, "下载并解析代理规则…", func(ctx context.Context, report func(string, float64)) string {
-						report("正在下载代理规则文件…", 0.4)
-						n, err := p.a.proxy.DownloadProxyFile(ctx)
-						if err != nil {
-							return "下载解析失败: " + err.Error()
-						}
-						return fmt.Sprintf("解析完成，写入 %d 条代理", n)
-					})
-				})
-				btn(p.a, ic.ParseProxy, "解析本地规则").OnClick(func() {
-					if _, err := p.a.proxy.ParseProxyFile(); err != nil {
-						p.a.showText("解析失败", err.Error())
-						return
-					}
-					p.reload()
-				})
-				btn(p.a, ic.ClearTable, "清空").OnClick(func() {
-					p.a.confirm("清空代理表", "确定删除全部代理及其测试记录？", func() {
-						if _, err := p.a.proxy.ClearProxyTables(); err != nil {
-							p.errMsg.Set("清空失败: " + err.Error())
-							return
-						}
-						p.chosen.Clear()
-						p.reload()
-					})
-				})
-				btn(p.a, ic.Refresh, "刷新").OnClick(p.reload)
-			})
 			p.renderToolbar()
 			p.renderTable()
 			p.renderFooter()

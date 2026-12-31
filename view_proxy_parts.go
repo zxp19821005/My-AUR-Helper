@@ -12,48 +12,91 @@ import (
 )
 
 func (p *proxyPage) renderToolbar() {
-	ui.Row().Style(sRowFill).Children(func() {
-		primaryBtn(p.a, ic.TestSingle, func() string {
-			if n := p.chosen.Len(); n > 0 {
-				return fmt.Sprintf("测试所选 (%d)", n)
-			}
-			return "测试全部筛选结果"
-		}).Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
-			ids := p.selectedIDs()
-			if len(ids) == 0 {
-				return
-			}
-			c := ui.Current()
-			total := len(ids)
-			p.a.startTask(c, fmt.Sprintf("测试 %d 个代理…", total), func(ctx context.Context, report func(string, float64)) string {
-				results, err := p.a.proxy.TestProxiesBatch(ctx, ids)
-				if err != nil {
-					return "测试失败: " + err.Error()
-				}
-				ok := 0
-				for _, r := range results {
-					if r.Success {
-						ok++
+	ui.Column().Style(s.Of(s.Gap(6), s.Width(s.Fill))).Children(func() {
+		ui.Show(func() bool { return p.errMsg.Get() != "" }, func() {
+			ui.Text("错误: " + p.errMsg.Get()).Style(sDanger)
+		})
+		ui.Row().Style(sRowFill).Children(func() {
+			btn(p.a, ic.Download, "抓取代理源").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
+				c := ui.Current()
+				p.a.startTask(c, "抓取代理源…", func(ctx context.Context, report func(string, float64)) string {
+					report("正在抓取代理源…", 0.3)
+					n, err := p.a.proxy.FetchProxySources(ctx)
+					if err != nil {
+						return "抓取失败: " + err.Error()
 					}
-				}
-				return fmt.Sprintf("代理测试完成：成功 %d / 共 %d", ok, len(results))
+					return fmt.Sprintf("抓取完成，写入 %d 条代理", n)
+				})
 			})
+			btn(p.a, ic.Download, "下载并解析").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
+				c := ui.Current()
+				p.a.startTask(c, "下载并解析代理规则…", func(ctx context.Context, report func(string, float64)) string {
+					report("正在下载代理规则文件…", 0.4)
+					n, err := p.a.proxy.DownloadProxyFile(ctx)
+					if err != nil {
+						return "下载解析失败: " + err.Error()
+					}
+					return fmt.Sprintf("解析完成，写入 %d 条代理", n)
+				})
+			})
+			btn(p.a, ic.ParseProxy, "解析本地规则").OnClick(func() {
+				if _, err := p.a.proxy.ParseProxyFile(); err != nil {
+					p.a.showText("解析失败", err.Error())
+					return
+				}
+				p.reload()
+			})
+			btn(p.a, ic.ClearTable, "清空").OnClick(func() {
+				p.a.confirm("清空代理表", "确定删除全部代理及其测试记录？", func() {
+					if _, err := p.a.proxy.ClearProxyTables(); err != nil {
+						p.errMsg.Set("清空失败: " + err.Error())
+						return
+					}
+					p.chosen.Clear()
+					p.reload()
+				})
+			})
+			primaryBtn(p.a, ic.TestSingle, func() string {
+				if n := p.chosen.Len(); n > 0 {
+					return fmt.Sprintf("测试所选 (%d)", n)
+				}
+				return "测试全部筛选结果"
+			}).Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
+				ids := p.selectedIDs()
+				if len(ids) == 0 {
+					return
+				}
+				c := ui.Current()
+				total := len(ids)
+				p.a.startTask(c, fmt.Sprintf("测试 %d 个代理…", total), func(ctx context.Context, report func(string, float64)) string {
+					results, err := p.a.proxy.TestProxiesBatch(ctx, ids)
+					if err != nil {
+						return "测试失败: " + err.Error()
+					}
+					ok := 0
+					for _, r := range results {
+						if r.Success {
+							ok++
+						}
+					}
+					return fmt.Sprintf("代理测试完成：成功 %d / 共 %d", ok, len(results))
+				})
+			})
+			btn(p.a, ic.Edit, "编辑所选").Disabled(func() bool { return p.chosen.Len() != 1 }).OnClick(func() {
+				ids := p.chosen.PeekKeys()
+				if len(ids) == 1 {
+					p.openEdit(ids[0])
+				}
+			})
+			ui.Select(p.typeF, append([]string{"全部"}, proxyTypeLabels...)).Label("代理类型").
+				Style(s.Of(s.Width(120), s.MinWidth(120)))
+			ui.Spacer()
+			ui.SearchField(p.query).Placeholder("搜索代理名称 / URL").Label("搜索代理").
+				Style(s.Of(s.Width(190), s.MinWidth(190))).OnChange(func() { p.page.Set(0) })
+			ui.Text(fmt.Sprintf("共 %d 条 · 已选 %d 条", len(p.filtered()), p.chosen.Len())).Style(sMuted)
+			btn(p.a, ic.Refresh, "刷新").OnClick(p.reload)
 		})
-		btn(p.a, ic.Edit, "编辑所选").Disabled(func() bool { return p.chosen.Len() != 1 }).OnClick(func() {
-			ids := p.chosen.PeekKeys()
-			if len(ids) == 1 {
-				p.openEdit(ids[0])
-			}
-		})
-		ui.SearchField(p.query).Placeholder("搜索代理名称 / URL").Label("搜索代理").
-			Style(s.Of(s.Width(240))).OnChange(func() { p.page.Set(0) })
-		ui.Select(p.typeF, append([]string{"全部"}, proxyTypeLabels...)).Label("代理类型").
-			Style(s.Of(s.Width(130)))
-		ui.Text(fmt.Sprintf("共 %d 条 · 已选 %d 条", len(p.filtered()), p.chosen.Len())).Style(sMuted)
 	})
-	if msg := p.errMsg.Get(); msg != "" {
-		ui.Text("错误: " + msg).Style(sDanger)
-	}
 }
 
 func (p *proxyPage) openEdit(id int64) {

@@ -15,6 +15,9 @@ import (
 
 func (p *cachePage) renderToolbar() {
 	ui.Column().Style(s.Of(s.Gap(6), s.Width(s.Fill))).Children(func() {
+		ui.Show(func() bool { return p.errMsg.Get() != "" }, func() {
+			ui.Text(p.errMsg).Style(sDanger)
+		})
 		ui.Row().Style(sRowFill).Children(func() {
 			btn(p.a, ic.Scan, "扫描所有缓存目录").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
 				c := ui.Current()
@@ -152,13 +155,8 @@ func (p *cachePage) renderToolbar() {
 					})
 				})
 			})
-			btn(p.a, ic.Refresh, "刷新").OnClick(p.reload)
-		})
-		ui.Row().Style(sRowFill).Children(func() {
-			ui.Show(func() bool { return p.errMsg.Get() != "" }, func() {
-				ui.Text(p.errMsg).Style(sDanger)
-			})
-			ui.Select(p.archF, p.archOptions()).Label("架构筛选").Style(s.Of(s.Width(120)))
+			ui.Select(p.archF, p.archOptions()).Label("架构筛选").
+				Style(s.Of(s.Width(110), s.MinWidth(110)))
 			btn(p.a, ic.Info, "清理免密命令").OnClick(func() {
 				ctx := context.Background()
 				sysCmd, err := service.GetCacheCleanupSudoersCommand(ctx)
@@ -199,7 +197,8 @@ func (p *cachePage) renderToolbar() {
 			})
 			ui.Spacer()
 			ui.SearchField(p.query).Placeholder("搜索文件名 / 包名").Label("搜索缓存").
-				Style(s.Of(s.Width(240))).OnChange(func() { p.page.Set(0) })
+				Style(s.Of(s.Width(200), s.MinWidth(200))).OnChange(func() { p.page.Set(0) })
+			btn(p.a, ic.Refresh, "刷新").OnClick(p.reload)
 		})
 	})
 }

@@ -15,6 +15,9 @@ import (
 
 func (p *backupPage) renderToolbar() {
 	ui.Column().Style(s.Of(s.Gap(6), s.Width(s.Fill))).Children(func() {
+		ui.Show(func() bool { return p.errMsg.Get() != "" }, func() {
+			ui.Text(p.errMsg).Style(sDanger)
+		})
 		ui.Row().Style(sRowFill).Children(func() {
 			btn(p.a, ic.Scan, "扫描备份目录").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
 				def := service.ReadBackupDir(p.a.st)
@@ -123,17 +126,14 @@ func (p *backupPage) renderToolbar() {
 					})
 				})
 			})
-			btn(p.a, ic.Refresh, "刷新").OnClick(p.reload)
-		})
-		ui.Row().Style(sRowFill).Children(func() {
-			ui.Show(func() bool { return p.errMsg.Get() != "" }, func() {
-				ui.Text(p.errMsg).Style(sDanger)
-			})
-			ui.Select(p.subdirF, p.subdirOptions()).Label("子目录筛选").Style(s.Of(s.Width(160)))
-			ui.Select(p.archF, p.archOptions()).Label("架构筛选").Style(s.Of(s.Width(120)))
+			ui.Select(p.subdirF, p.subdirOptions()).Label("子目录筛选").
+				Style(s.Of(s.Width(140), s.MinWidth(140)))
+			ui.Select(p.archF, p.archOptions()).Label("架构筛选").
+				Style(s.Of(s.Width(110), s.MinWidth(110)))
 			ui.Spacer()
 			ui.SearchField(p.query).Placeholder("搜索文件名 / 包名").Label("搜索备份").
-				Style(s.Of(s.Width(260))).OnChange(func() { p.page.Set(0) })
+				Style(s.Of(s.Width(200), s.MinWidth(200))).OnChange(func() { p.page.Set(0) })
+			btn(p.a, ic.Refresh, "刷新").OnClick(p.reload)
 		})
 	})
 }
