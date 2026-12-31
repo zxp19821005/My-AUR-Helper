@@ -76,7 +76,9 @@ func (a *app) taskBar() {
 			ui.ProgressBar(a.progress).Style(sBar).Label("任务进度")
 		})
 		ui.Text(a.taskText).Style(s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Grow(1), s.NoWrap(true)))
-		btn(a, ic.Clear, "取消任务").Disabled(func() bool { return !a.running.Get() }).OnClick(a.stopTask)
+		ui.Show(a.running, func() {
+			btn(a, ic.Clear, "取消任务").OnClick(a.stopTask)
+		})
 	})
 }
 

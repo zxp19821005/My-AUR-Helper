@@ -147,18 +147,42 @@ func (p *licensePage) renderToolbar() {
 
 func licenseColumns() []ui.TableColumn {
 	return []ui.TableColumn{
+		{ID: "idx", Title: "#", Width: 44, Fixed: true},
 		{ID: "spdx", Title: "SPDX ID", Width: 220, Sortable: true},
-		{ID: "name", Title: "全称", MinWidth: 360, Sortable: true},
+		{ID: "name", Title: "全名", MinWidth: 320, Sortable: true},
+		{ID: "actions", Title: "操作", Width: 76, Fixed: true},
 	}
 }
 
 func (p *licensePage) renderTable() {
 	items := ui.NewMemoFunc(p.pageItems, nil)
 	ui.Table(items, func(it model.EnumLicense) int64 { return it.ID }, licenseColumns(), func(it model.EnumLicense, col int) {
-		if col == 0 {
+		switch col {
+		case 0:
+			ui.Text(rowNumberText(items.Get(), func(x model.EnumLicense) int64 { return x.ID },
+				it.ID, p.page.Get(), p.pageSize.Get())).Style(sMuted)
+		case 1:
 			ui.Text(it.SPDXID)
-		} else {
-			ui.Text(it.FullName)
+		case 2:
+			ui.Text(it.FullName).Style(s.Of(s.NoWrap(true)))
+		case 3:
+			lic := it
+			ui.Row().Style(sRowActions).Children(func() {
+				rowActionBtn(ic.Edit, "编辑", nil, func() { p.openEdit(&lic) })
+				rowActionBtn(ic.Delete, "删除", nil, func() {
+					p.a.confirm("删除许可证", fmt.Sprintf("确定删除 License %q 吗？", lic.SPDXID), func() {
+						if err := p.a.enums.DeleteLicense(lic.ID); err != nil {
+							ui.Current().Toast("删除失败: " + err.Error())
+							return
+						}
+						ui.Current().Toast("已删除 License")
+						if p.selected.Peek() == lic.ID {
+							p.selected.Set(0)
+						}
+						p.reload()
+					})
+				})
+			})
 		}
 	}).Select(p.selected).RowHeight(34).Scrollbars(false).
 		RowLabel(func(it model.EnumLicense) string { return it.SPDXID }).

@@ -10,6 +10,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/zxp19821005/My-AUR-Helper/internal/model"
 	"github.com/zxp19821005/My-AUR-Helper/internal/service"
 )
 
@@ -109,6 +110,8 @@ func (p *packagesPage) renderToolbar() {
 					})
 				})
 			})
+		})
+		ui.Row().Style(sRowFill).Children(func() {
 			btn(p.a, ic.Add, "新增").OnClick(func() {
 				p.a.pkgForm.openAdd(p.reload)
 			})
@@ -161,5 +164,60 @@ func runCheckTask(a *app, c *ui.Context, names []string) {
 		}
 		report(fmt.Sprintf("检查完成，共 %d 个包", len(results)), 1)
 		return fmt.Sprintf("上游检查完成：%d 个包", len(results))
+	})
+}
+
+// renderRowActions 渲染软件列表行内操作按钮组（与旧版 PackageRowActions 对齐）。
+func (p *packagesPage) renderRowActions(it model.SoftwareListEntry) {
+	name := it.Pkgname
+	ui.Row().Style(sRowActions).Children(func() {
+		rowActionBtn(ic.Info, "查看详情", nil, func() {
+			p.a.router.Push("/packages/" + name)
+		})
+		rowActionBtn(ic.Edit, "软件编辑", nil, func() {
+			p.a.pkgForm.openEdit(name, p.reload)
+		})
+		rowActionBtn(ic.RefreshCcw, "从AUR同步", func() bool { return p.a.running.Get() }, func() {
+			c := ui.Current()
+			p.a.startTask(c, "同步 AUR 信息："+name+"…", func(ctx context.Context, report func(string, float64)) string {
+				res, err := p.a.syncSvc.UpdateAurInfo(ctx, []string{name})
+				if err != nil {
+					return "AUR 同步失败: " + err.Error()
+				}
+				return fmt.Sprintf("AUR 信息更新完成：成功 %d，失败 %d", res.Updated, res.Failed)
+			})
+		})
+		rowActionBtn(ic.SyncPkgbuild, "从PKGBUILD同步", func() bool { return p.a.running.Get() }, func() {
+			dir, _ := p.a.st.GetSettingValue("aur_packages_dir")
+			dir = strings.TrimSpace(dir)
+			if dir == "" {
+				ui.Current().Toast("请先在设置中配置 AUR 包文件目录")
+				return
+			}
+			c := ui.Current()
+			p.a.startTask(c, "从 PKGBUILD 同步 "+name+"…", func(ctx context.Context, report func(string, float64)) string {
+				res, err := service.SyncFromPkgbuild(p.a.st, service.ExpandPath(dir), name)
+				if err != nil {
+					return "PKGBUILD 同步失败: " + err.Error()
+				}
+				return fmt.Sprintf("PKGBUILD 同步完成：同步 %d，新增 %d，更新 %d，跳过 %d",
+					res.Synced, res.Created, res.Updated, res.Skipped)
+			})
+		})
+		rowActionBtn(ic.Search, "更新上游信息", func() bool { return p.a.running.Get() }, func() {
+			runCheckTask(p.a, ui.Current(), []string{name})
+		})
+		rowActionBtn(ic.Delete, "删除", nil, func() {
+			p.a.confirm("删除软件", "确认删除 "+name+" 及其关联数据？", func() {
+				if _, err := p.a.sw.BatchDeleteSoftware([]string{name}); err != nil {
+					ui.Current().Toast("删除失败: " + err.Error())
+					return
+				}
+				p.chosen.Delete(name)
+				ui.Current().Toast("已删除 " + name)
+				p.reload()
+				p.a.dashP.reload()
+			})
+		})
 	})
 }

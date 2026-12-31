@@ -156,15 +156,33 @@ func (p *proxyPage) render() {
 func proxyColumns() []ui.TableColumn {
 	return []ui.TableColumn{
 		{ID: "pick", Title: "", Width: 40, Fixed: true},
-		{ID: "name", Title: "名称", MinWidth: 140, Sortable: true},
-		{ID: "type", Title: "类型", Width: 90, Sortable: true},
-		{ID: "url", Title: "URL", MinWidth: 260, Sortable: true},
-		{ID: "active", Title: "启用", Width: 70, Sortable: true},
-		{ID: "ok", Title: "成功", Width: 60},
-		{ID: "fail", Title: "失败", Width: 60},
-		{ID: "latency", Title: "延迟(ms)", Width: 90},
-		{ID: "status", Title: "最近状态", Width: 90},
+		{ID: "idx", Title: "#", Width: 44, Fixed: true},
+		{ID: "name", Title: "名称", MinWidth: 150},
+		{ID: "url", Title: "URL", MinWidth: 220},
+		{ID: "type", Title: "代理类型", Width: 90},
+		{ID: "ok", Title: "成功次数", Width: 80},
+		{ID: "fail", Title: "失败次数", Width: 80},
+		{ID: "latency", Title: "平均延迟", Width: 100},
+		{ID: "actions", Title: "操作", Width: 132, Fixed: true},
 	}
+}
+
+// proxyLatencyText 返回平均延迟列的展示文本（优先按最近测试状态展示）。
+func proxyLatencyText(it model.ProxyInfo) string {
+	status := ""
+	if it.LastTestStatus != nil {
+		status = *it.LastTestStatus
+	}
+	if status == "fail" {
+		return "失败"
+	}
+	if it.AvgLatency != nil {
+		return fmt.Sprintf("%dms", *it.AvgLatency)
+	}
+	if status == "success" {
+		return "已测"
+	}
+	return "未测试"
 }
 
 func (p *proxyPage) renderTable() {
@@ -179,26 +197,22 @@ func (p *proxyPage) renderTable() {
 				return "☐"
 			})
 		case 1:
-			ui.Text(it.ProxyName)
+			ui.Text(rowNumberText(items.Get(), func(x model.ProxyInfo) int64 { return x.ProxyID },
+				it.ProxyID, p.page.Get(), p.pageSize.Get())).Style(sMuted)
 		case 2:
-			ui.Text(string(it.ProxyType))
+			ui.Text(it.ProxyName).Style(s.Of(s.FontWeight(s.Bold), s.NoWrap(true)))
 		case 3:
-			ui.Text(it.URL).Style(s.NoWrap(true))
+			ui.Text(it.URL).Style(s.Of(s.NoWrap(true)))
 		case 4:
-			ui.Text(func() string {
-				if it.IsActive {
-					return "是"
-				}
-				return "否"
-			})
+			ui.Text(string(it.ProxyType))
 		case 5:
 			ui.Text(fmt.Sprintf("%d", it.SuccessCount))
 		case 6:
 			ui.Text(fmt.Sprintf("%d", it.FailCount))
 		case 7:
-			ui.Text(int64Str(it.AvgLatency))
+			ui.Text(proxyLatencyText(it))
 		case 8:
-			ui.Text(optStr(it.LastTestStatus))
+			p.renderRowActions(it)
 		}
 	}).SelectMany(p.chosen).Toggles().RowHeight(34).Scrollbars(false).
 		OnActivate(func(it model.ProxyInfo) { p.openEdit(it.ProxyID) }).

@@ -9,6 +9,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/zxp19821005/My-AUR-Helper/internal/model"
 	"github.com/zxp19821005/My-AUR-Helper/internal/service"
 )
 
@@ -208,6 +209,55 @@ func (p *cachePage) renderToolbar() {
 			ui.Spacer()
 			ui.SearchField(p.query).Placeholder("搜索文件名 / 包名").Label("搜索缓存").
 				Style(s.Of(s.Width(240))).OnChange(func() { p.page.Set(0) })
+		})
+	})
+}
+
+// renderRowActions 渲染缓存列表行内操作按钮组（包信息/安装/删除）。
+func (p *cachePage) renderRowActions(it model.CacheSoftwareEntry) {
+	ui.Row().Style(sRowActions).Children(func() {
+		rowActionBtn(ic.Info, "查看信息", nil, func() {
+			info, err := service.GetCachePackageInfo(p.a.st, it.FullPath)
+			if err != nil {
+				p.a.showText("缓存包信息", err.Error())
+				return
+			}
+			p.a.showText("缓存包信息: "+it.Filename, info)
+		})
+		rowActionBtn(ic.Install, "安装", func() bool { return p.a.running.Get() }, func() {
+			c := ui.Current()
+			ctx := context.Background()
+			if !service.CheckCacheInstallSudoers(ctx, p.a.st) {
+				cmd, err := service.GetCacheInstallSudoersCommand(ctx, p.a.st)
+				if err != nil {
+					ui.Current().Toast("检查 sudoers 失败: " + err.Error())
+					return
+				}
+				p.a.showText("缓存安装免密 sudoers 未配置", cmd)
+				return
+			}
+			name, path := it.Filename, it.FullPath
+			p.a.confirm("安装缓存包", "将安装缓存包 "+name+"，确定继续？", func() {
+				p.a.startTask(c, "安装缓存包…", func(taskCtx context.Context, report func(string, float64)) string {
+					if _, err := service.InstallCachePackage(p.a.st, path); err != nil {
+						return "安装失败: " + err.Error()
+					}
+					return "安装完成: " + name
+				})
+			})
+		})
+		rowActionBtn(ic.Delete, "删除", nil, func() {
+			id, name := it.ID, it.Filename
+			p.a.confirm("删除缓存记录", "确定删除缓存记录 "+name+"（不删除磁盘文件）？", func() {
+				n, err := p.a.st.DeleteCacheSoftwareBatch([]int64{id})
+				if err != nil {
+					ui.Current().Toast("删除失败: " + err.Error())
+					return
+				}
+				p.chosen.Delete(id)
+				ui.Current().Toast(fmt.Sprintf("已删除 %d 条缓存记录", n))
+				p.reload()
+			})
 		})
 	})
 }

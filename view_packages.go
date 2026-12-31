@@ -159,12 +159,13 @@ func (p *packagesPage) targets() []string {
 func pkgColumns() []ui.TableColumn {
 	return []ui.TableColumn{
 		{ID: "pick", Title: "", Width: 40, Fixed: true},
-		{ID: "pkgname", Title: "包名", MinWidth: 220, Sortable: true},
-		{ID: "aur", Title: "AUR 版本", Width: 130, Sortable: true},
-		{ID: "upstream", Title: "上游版本", Width: 130, Sortable: true},
-		{ID: "type", Title: "类型", Width: 90, Sortable: true},
-		{ID: "checker", Title: "检查器", Width: 110, Sortable: true},
-		{ID: "status", Title: "状态", Width: 80, Sortable: true},
+		{ID: "idx", Title: "#", Width: 44, Fixed: true},
+		{ID: "pkgname", Title: "包名", MinWidth: 200, Sortable: true},
+		{ID: "aur", Title: "AUR 版本", Width: 120, Sortable: true},
+		{ID: "aur_updated", Title: "AUR 最后提交", Width: 130},
+		{ID: "upstream", Title: "上游版本", Width: 120, Sortable: true},
+		{ID: "upstream_checked", Title: "上游检查日期", Width: 130},
+		{ID: "actions", Title: "操作", Width: 190, Fixed: true},
 	}
 }
 
@@ -197,17 +198,24 @@ func (p *packagesPage) renderTable() {
 				return "☐"
 			})
 		case 1:
-			ui.Text(it.Pkgname).Style(s.Of(s.NoWrap(true)))
+			ui.Text(rowNumberText(pageItems.Get(), func(x model.SoftwareListEntry) string { return x.Pkgname },
+				it.Pkgname, p.page.Get(), p.pageSize.Get())).Style(sMuted)
 		case 2:
-			ui.Text(optStr(it.AurVersion)).Style(s.Of(s.NoWrap(true)))
+			style := s.Of(s.NoWrap(true), s.FontWeight(s.Bold))
+			if it.IsOutdated {
+				style = s.Of(s.NoWrap(true), s.FontWeight(s.Bold), s.TextColor(s.Palette.Warning))
+			}
+			ui.Text(it.Pkgname).Style(style)
 		case 3:
-			ui.Text(optStr(it.UpstreamVersion)).Style(s.Of(s.NoWrap(true)))
+			ui.Text(optStr(it.AurVersion)).Style(s.Of(s.NoWrap(true)))
 		case 4:
-			ui.Text(packageTypeLabel(it.PackageTypeID))
+			ui.Text(formatDateUnix(it.AurLastUpdated)).Style(s.Of(s.NoWrap(true)))
 		case 5:
-			ui.Text(checkerTypeLabel(it.CheckerTypeID))
+			ui.Text(optStr(it.UpstreamVersion)).Style(s.Of(s.NoWrap(true)))
 		case 6:
-			ui.Text(statusLabel(it.IsOutdated))
+			ui.Text(formatDateUnix(it.UpstreamLastChecked)).Style(s.Of(s.NoWrap(true)))
+		case 7:
+			p.renderRowActions(it)
 		}
 	}).Sort(p.order).SelectMany(p.chosen).Toggles().RowHeight(34).Scrollbars(false).
 		OnActivate(func(it model.SoftwareListEntry) {

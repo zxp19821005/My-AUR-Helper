@@ -131,18 +131,42 @@ func (p *languagePage) renderToolbar() {
 
 func languageColumns() []ui.TableColumn {
 	return []ui.TableColumn{
-		{ID: "name", Title: "语言名称", MinWidth: 260, Sortable: true},
+		{ID: "idx", Title: "#", Width: 44, Fixed: true},
+		{ID: "name", Title: "名称", MinWidth: 240, Sortable: true},
 		{ID: "short", Title: "简称", Width: 160},
+		{ID: "actions", Title: "操作", Width: 76, Fixed: true},
 	}
 }
 
 func (p *languagePage) renderTable() {
 	items := ui.NewMemoFunc(p.pageItems, nil)
 	ui.Table(items, func(it model.EnumProgrammingLanguage) string { return it.Name }, languageColumns(), func(it model.EnumProgrammingLanguage, col int) {
-		if col == 0 {
+		switch col {
+		case 0:
+			ui.Text(rowNumberText(items.Get(), func(x model.EnumProgrammingLanguage) string { return x.Name },
+				it.Name, p.page.Get(), p.pageSize.Get())).Style(sMuted)
+		case 1:
 			ui.Text(it.Name)
-		} else {
+		case 2:
 			ui.Text(optStr(it.ShortName))
+		case 3:
+			lang := it
+			ui.Row().Style(sRowActions).Children(func() {
+				rowActionBtn(ic.Edit, "编辑", nil, func() { p.openEdit(&lang) })
+				rowActionBtn(ic.Delete, "删除", nil, func() {
+					p.a.confirm("删除编程语言", fmt.Sprintf("确定删除编程语言 %q 吗？", lang.Name), func() {
+						if err := p.a.enums.DeleteLanguage(lang.Name); err != nil {
+							ui.Current().Toast("删除失败: " + err.Error())
+							return
+						}
+						ui.Current().Toast("已删除编程语言")
+						if p.selected.Peek() == lang.Name {
+							p.selected.Set("")
+						}
+						p.reload()
+					})
+				})
+			})
 		}
 	}).Select(p.selected).RowHeight(34).Scrollbars(false).
 		RowLabel(func(it model.EnumProgrammingLanguage) string { return it.Name }).

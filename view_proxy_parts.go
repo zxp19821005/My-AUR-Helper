@@ -7,6 +7,8 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+
+	"github.com/zxp19821005/My-AUR-Helper/internal/model"
 )
 
 func (p *proxyPage) renderToolbar() {
@@ -118,6 +120,51 @@ func (p *proxyPage) renderEditDialog() {
 					return
 				}
 				p.editOpen.Set(false)
+				p.reload()
+			})
+		})
+	})
+}
+
+// renderRowActions 渲染代理列表行内操作按钮组（详情/编辑/测试/删除）。
+func (p *proxyPage) renderRowActions(it model.ProxyInfo) {
+	ui.Row().Style(sRowActions).Children(func() {
+		rowActionBtn(ic.Info, "详情", nil, func() {
+			active := "否"
+			if it.IsActive {
+				active = "是"
+			}
+			text := fmt.Sprintf("名称: %s\n类型: %s\nURL: %s\n启用: %s\n成功次数: %d\n失败次数: %d\n平均延迟: %s\n最近状态: %s",
+				it.ProxyName, it.ProxyType, it.URL, active, it.SuccessCount, it.FailCount,
+				proxyLatencyText(it), optStr(it.LastTestStatus))
+			p.a.showText("代理详情: "+it.ProxyName, text)
+		})
+		rowActionBtn(ic.Edit, "编辑", nil, func() {
+			p.openEdit(it.ProxyID)
+		})
+		rowActionBtn(ic.TestSingle, "测试", func() bool { return p.a.running.Get() }, func() {
+			id, name := it.ProxyID, it.ProxyName
+			c := ui.Current()
+			p.a.startTask(c, "测试代理 "+name+"…", func(ctx context.Context, report func(string, float64)) string {
+				r, err := p.a.proxy.TestProxySingle(ctx, id)
+				if err != nil {
+					return "测试失败: " + err.Error()
+				}
+				if r.Success {
+					return fmt.Sprintf("代理可用，延迟 %s ms", int64Str(r.Latency))
+				}
+				return "代理不可用: " + optStr(r.Error)
+			})
+		})
+		rowActionBtn(ic.Delete, "删除", nil, func() {
+			id, name := it.ProxyID, it.ProxyName
+			p.a.confirm("删除代理", fmt.Sprintf("确定删除代理 %s 及其测试记录？", name), func() {
+				if err := p.a.proxy.DeleteProxy(id); err != nil {
+					ui.Current().Toast("删除失败: " + err.Error())
+					return
+				}
+				p.chosen.Delete(id)
+				ui.Current().Toast("已删除代理 " + name)
 				p.reload()
 			})
 		})

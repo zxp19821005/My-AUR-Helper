@@ -9,6 +9,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/zxp19821005/My-AUR-Helper/internal/model"
 	"github.com/zxp19821005/My-AUR-Helper/internal/service"
 )
 
@@ -146,6 +147,54 @@ func (p *backupPage) renderToolbar() {
 			ui.Spacer()
 			ui.SearchField(p.query).Placeholder("搜索文件名 / 包名").Label("搜索备份").
 				Style(s.Of(s.Width(260))).OnChange(func() { p.page.Set(0) })
+		})
+	})
+}
+
+// renderRowActions 渲染备份列表行内操作按钮组（查看信息/安装/删除）。
+func (p *backupPage) renderRowActions(it model.BackupSoftwareEntry) {
+	ui.Row().Style(sRowActions).Children(func() {
+		rowActionBtn(ic.Info, "查看信息", nil, func() {
+			info, err := service.PacmanPackageInfo(context.Background(), it.FullPath)
+			if err != nil {
+				p.a.showText("安装信息", err.Error())
+				return
+			}
+			p.a.showText("安装信息: "+it.Filename, info)
+		})
+		rowActionBtn(ic.Install, "安装", func() bool { return p.a.running.Get() }, func() {
+			c := ui.Current()
+			ctx := context.Background()
+			if !service.CheckSudoersConfig(ctx, p.a.st) {
+				cmd, err := service.GetSudoersCommand(ctx, p.a.st)
+				if err != nil {
+					ui.Current().Toast("检查 sudoers 失败: " + err.Error())
+					return
+				}
+				p.a.showText("备份安装免密 sudoers 未配置", cmd)
+				return
+			}
+			name, path := it.Filename, it.FullPath
+			p.a.confirm("安装备份包", "将通过 sudo pacman -U 安装 "+name+"，确定继续？", func() {
+				p.a.startTask(c, "安装备份包…", func(taskCtx context.Context, report func(string, float64)) string {
+					if _, err := service.InstallBackupPackage(p.a.st, path); err != nil {
+						return "安装失败: " + err.Error()
+					}
+					return "安装完成: " + name
+				})
+			})
+		})
+		rowActionBtn(ic.Delete, "删除", nil, func() {
+			id, name := it.ID, it.Filename
+			p.a.confirm("删除备份", "确定删除备份文件 "+name+"（同时删除数据库记录）？", func() {
+				if err := service.DeleteBackup(p.a.st, id); err != nil {
+					ui.Current().Toast("删除失败: " + err.Error())
+					return
+				}
+				p.chosen.Delete(id)
+				ui.Current().Toast("已删除备份文件 " + name)
+				p.reload()
+			})
 		})
 	})
 }

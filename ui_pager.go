@@ -26,9 +26,9 @@ func pagerFooter(a *app, page *ui.Signal[int], total, selected, shown, size func
 		page.Set(n)
 		jump.Set("")
 	}
-	ui.Row().Style(sRowFill).Children(func() {
-		ui.Row().Style(s.Of(s.Grow(1), s.MinWidth(0)))
-		ui.Row().Style(s.Of(s.Direction(s.Horizontal), s.Gap(6), s.Align(s.Center))).Children(func() {
+	ui.Box().Style(s.Of(s.Width(s.Fill), s.Height(32))).Children(func() {
+		ui.Row().Style(s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Direction(s.Horizontal),
+			s.Gap(6), s.Align(s.Center), s.Justify(s.Center))).Children(func() {
 			btn(a, ic.PageFirst, "首页").Disabled(func() bool { return page.Get() <= 0 }).
 				OnClick(func() { goPage(0) })
 			btn(a, ic.PagePrev, "上一页").Disabled(func() bool { return page.Get() <= 0 }).
@@ -55,7 +55,8 @@ func pagerFooter(a *app, page *ui.Signal[int], total, selected, shown, size func
 				return page.Get()+1 >= totalPages()
 			}).OnClick(func() { goPage(totalPages() - 1) })
 		})
-		ui.Row().Style(s.Of(s.Grow(1), s.MinWidth(0), s.Justify(s.End))).Children(func() {
+		ui.Row().Style(s.Of(s.Position(s.Absolute), s.Right(2), s.Top(0), s.Height(s.Fill),
+			s.Direction(s.Horizontal), s.Align(s.Center), s.Justify(s.End))).Children(func() {
 			ui.Text(func() string {
 				sel := 0
 				if selected != nil {

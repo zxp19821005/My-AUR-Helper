@@ -329,3 +329,74 @@ func TestViewNoReactiveWriteWarnings(t *testing.T) {
 		t.Fatalf("存在响应式写入违规: %v", w)
 	}
 }
+
+// TestStatusBarHidesCancelAndColumnsMatchLegacy 校验状态栏空载不显示取消按钮/数据库信息，
+// 且各列表列与旧项目一致（含序号、时间/版本列，不再显示多余列）。
+func TestStatusBarHidesCancelAndColumnsMatchLegacy(t *testing.T) {
+	a, _ := newTestApp(t)
+	tt := ui.NewTester(a.view, 1400, 950)
+	tt.Frame()
+	if tt.HasText("取消任务") {
+		t.Fatalf("空闲状态不应显示取消任务按钮: %v", tt.Texts())
+	}
+	if tt.HasText("数据库:") {
+		t.Fatalf("状态栏不应显示数据库信息: %v", tt.Texts())
+	}
+	a.running.Set(true)
+	tt.Frame()
+	if !tt.HasText("取消任务") {
+		t.Fatalf("任务运行时状态栏应显示取消按钮: %v", tt.Texts())
+	}
+	a.running.Set(false)
+	tt.Frame()
+	if tt.HasText("取消任务") {
+		t.Fatalf("任务结束后取消按钮应隐藏: %v", tt.Texts())
+	}
+	a.router.Push("/packages")
+	tt.Frame()
+	for _, want := range []string{"#", "包名", "AUR 版本", "AUR 最后提交", "上游版本", "上游检查日期", "操作"} {
+		if !tt.HasText(want) {
+			t.Fatalf("软件列表缺少列 %q: %v", want, tt.Texts())
+		}
+	}
+	if tt.HasExactText("检查器") {
+		t.Fatalf("软件列表不应显示旧的检查器列: %v", tt.Texts())
+	}
+	a.router.Push("/backup")
+	tt.Frame()
+	for _, want := range []string{"Epoch", "版本", "PkgRel", "架构", "子目录"} {
+		if !tt.HasText(want) {
+			t.Fatalf("备份列表缺少列 %q: %v", want, tt.Texts())
+		}
+	}
+	a.router.Push("/cache")
+	tt.Frame()
+	if !tt.HasText("缓存目录") || !tt.HasText("PkgRel") {
+		t.Fatalf("缓存列表列不完整: %v", tt.Texts())
+	}
+	a.router.Push("/proxy")
+	tt.Frame()
+	for _, want := range []string{"代理类型", "成功次数", "失败次数", "平均延迟"} {
+		if !tt.HasText(want) {
+			t.Fatalf("代理列表缺少列 %q: %v", want, tt.Texts())
+		}
+	}
+	a.router.Push("/updates")
+	tt.Frame()
+	if !tt.HasText("本地 PKGBUILD") || tt.HasText("目标版本") {
+		t.Fatalf("更新列表列不符合旧项目: %v", tt.Texts())
+	}
+	a.router.Push("/licenses")
+	tt.Frame()
+	if !tt.HasText("全名") || !tt.HasText("SPDX ID") {
+		t.Fatalf("许可证列表列不符合旧项目: %v", tt.Texts())
+	}
+	a.router.Push("/languages")
+	tt.Frame()
+	if !tt.HasText("简称") || !tt.HasText("名称") {
+		t.Fatalf("语言列表列不符合旧项目: %v", tt.Texts())
+	}
+	if w := tt.OwnedWrites(); len(w) != 0 {
+		t.Fatalf("存在响应式写入违规: %v", w)
+	}
+}

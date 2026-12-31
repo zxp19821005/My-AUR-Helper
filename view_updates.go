@@ -169,13 +169,13 @@ func (p *updatesPage) renderToolbar() {
 func updateColumns() []ui.TableColumn {
 	return []ui.TableColumn{
 		{ID: "pick", Title: "", Width: 40, Fixed: true},
+		{ID: "idx", Title: "#", Width: 44, Fixed: true},
 		{ID: "pkgname", Title: "包名", MinWidth: 200},
 		{ID: "aur", Title: "AUR 版本", Width: 120},
 		{ID: "upstream", Title: "上游版本", Width: 120},
-		{ID: "target", Title: "目标版本", Width: 120},
-		{ID: "local", Title: "本地 pkgver-pkgrel", Width: 150},
+		{ID: "local", Title: "本地 PKGBUILD", Width: 150},
 		{ID: "status", Title: "状态", Width: 110},
-		{ID: "path", Title: "PKGBUILD 路径", MinWidth: 220},
+		{ID: "actions", Title: "操作", Width: 60, Fixed: true},
 	}
 }
 
@@ -191,13 +191,14 @@ func (p *updatesPage) renderTable() {
 				return "☐"
 			})
 		case 1:
-			ui.Text(it.Pkgname).Style(s.Of(s.NoWrap(true)))
+			ui.Text(rowNumberText(items.Get(), func(x model.SoftwareUpdateItem) string { return x.Pkgname },
+				it.Pkgname, p.page.Get(), p.pageSize.Get())).Style(sMuted)
 		case 2:
-			ui.Text(optStr(it.AurVersion))
+			ui.Text(it.Pkgname).Style(s.Of(s.FontWeight(s.Bold), s.NoWrap(true)))
 		case 3:
-			ui.Text(optStr(it.UpstreamVersion))
+			ui.Text(optStr(it.AurVersion))
 		case 4:
-			ui.Text(it.TargetVersion)
+			ui.Text(optStr(it.UpstreamVersion))
 		case 5:
 			ui.Text(func() string {
 				if it.LocalPkgver == nil {
@@ -208,7 +209,14 @@ func (p *updatesPage) renderTable() {
 		case 6:
 			ui.Text(updateStatusLabel(it.Status))
 		case 7:
-			ui.Text(optStr(it.PkgbuildPath)).Style(s.Of(s.NoWrap(true)))
+			name := it.Pkgname
+			rowActionBtn(ic.UpdateApply, "预览并写回该包",
+				func() bool { return p.a.running.Get() || it.Status == model.UpdateNoUpstream },
+				func() {
+					previews := p.a.upd.PreviewSoftwareUpdates([]string{name})
+					p.previews.Set(previews)
+					p.previewOpen.Set(true)
+				})
 		}
 	}).SelectMany(p.chosen).Toggles().RowHeight(34).Scrollbars(false).
 		RowLabel(func(it model.SoftwareUpdateItem) string { return it.Pkgname }).

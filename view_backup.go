@@ -3,7 +3,6 @@
 package main
 
 import (
-	"fmt"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
@@ -143,12 +142,14 @@ func (p *backupPage) render() {
 func backupColumns() []ui.TableColumn {
 	return []ui.TableColumn{
 		{ID: "pick", Title: "", Width: 40, Fixed: true},
-		{ID: "filename", Title: "文件名", MinWidth: 280},
-		{ID: "pkgname", Title: "包名", Width: 180},
+		{ID: "idx", Title: "#", Width: 44, Fixed: true},
+		{ID: "pkgname", Title: "包名", MinWidth: 180},
+		{ID: "epoch", Title: "Epoch", Width: 70},
 		{ID: "version", Title: "版本", Width: 130},
-		{ID: "arch", Title: "架构", Width: 80},
-		{ID: "subdir", Title: "子目录", Width: 120},
-		{ID: "path", Title: "完整路径", MinWidth: 240},
+		{ID: "pkgrel", Title: "PkgRel", Width: 80},
+		{ID: "arch", Title: "架构", Width: 90},
+		{ID: "subdir", Title: "子目录", MinWidth: 120},
+		{ID: "actions", Title: "操作", Width: 112, Fixed: true},
 	}
 }
 
@@ -164,17 +165,22 @@ func (p *backupPage) renderTable() {
 				return "☐"
 			})
 		case 1:
-			ui.Text(it.Filename).Style(s.Of(s.NoWrap(true)))
+			ui.Text(rowNumberText(items.Get(), func(x model.BackupSoftwareEntry) int64 { return x.ID },
+				it.ID, p.page.Get(), p.pageSize.Get())).Style(sMuted)
 		case 2:
-			ui.Text(it.Pkgname)
+			ui.Text(it.Pkgname).Style(s.Of(s.FontWeight(s.Bold), s.NoWrap(true)))
 		case 3:
-			ui.Text(fmt.Sprintf("%s-%s", it.Pkgver, it.Pkgrel))
+			ui.Text(epochText(it.Epoch))
 		case 4:
-			ui.Text(it.Arch)
+			ui.Text(it.Pkgver).Style(s.Of(s.NoWrap(true)))
 		case 5:
-			ui.Text(optStr(it.Subdirectory))
+			ui.Text(it.Pkgrel)
 		case 6:
-			ui.Text(it.FullPath).Style(s.Of(s.NoWrap(true)))
+			ui.Text(it.Arch)
+		case 7:
+			ui.Text(optStr(it.Subdirectory)).Style(s.Of(s.NoWrap(true)))
+		case 8:
+			p.renderRowActions(it)
 		}
 	}).SelectMany(p.chosen).Toggles().RowHeight(34).Scrollbars(false).
 		RowLabel(func(it model.BackupSoftwareEntry) string { return it.Filename }).

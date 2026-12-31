@@ -137,6 +137,7 @@ func (p *logsPage) renderToolbar() {
 
 func logColumns() []ui.TableColumn {
 	return []ui.TableColumn{
+		{ID: "idx", Title: "#", Width: 44, Fixed: true},
 		{ID: "time", Title: "时间", Width: 200},
 		{ID: "level", Title: "级别", Width: 80},
 		{ID: "module", Title: "模块", Width: 140},
@@ -150,12 +151,15 @@ func (p *logsPage) renderTable() {
 		it := row.entry
 		switch col {
 		case 0:
-			ui.Text(it.Timestamp).Style(s.Of(s.NoWrap(true)))
+			ui.Text(rowNumberText(items.Get(), func(x logRow) int { return x.key },
+				row.key, p.page.Get(), p.pageSize.Get())).Style(sMuted)
 		case 1:
-			ui.Text(it.Level)
+			ui.Text(it.Timestamp).Style(s.Of(s.NoWrap(true)))
 		case 2:
-			ui.Text(it.Module)
+			ui.Text(it.Level)
 		case 3:
+			ui.Text(it.Module)
+		case 4:
 			ui.Text(it.Message).Style(s.Of(s.NoWrap(true)))
 		}
 	}).RowHeight(30).Scrollbars(false).Label("日志列表").Style(sTable)
