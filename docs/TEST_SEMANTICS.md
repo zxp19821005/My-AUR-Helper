@@ -265,7 +265,7 @@ Go 侧建议直接实现 `CompareVercmp(a, b string) Comparison`，返回 `LessT
 | ID | 旧测试 | 锁定的行为 / Go 断言要点 |
 |---|---|---|
 | T117 | `test_schema_consistency_between_cache_and_backup` | 两表共有列：`id,name,filename,epoch,pkgrel,arch,full_path`；cache 特有 `pkgver,cache_directory`；backup 特有 `pkgver,subdirectory` |
-| T118 | `test_migrate_cache_software_from_old_schema` ★ | 旧表结构（含 `software_id,size,source_dir,created_at,updated_at,version`）经 `initialize()` 迁移后：这 6 个多余列**全部不存在**；含 `name`、`pkgver`（pkgver 位于 filename 前）；旧行保留且 `name=foo-bin`、`pkgver=1.0.0`、`full_path=/var/cache/pacman/pkg/foo-bin-1.0.0-1-x86_64.pkg.tar.zst`（由 cache_directory/filename 回填） |
+| T118 | `test_migrate_cache_software_from_old_schema` ★ | 旧表结构（含 `software_id,size,source_dir,created_at,updated_at,version`）经 `initialize()` 迁移后：这 6 个多余列**全部不存在**；含 `name`、`pkgver`（旧测试注释称位于 filename 前，但实际仅断言存在；旧 schema 列序为 `id,name,filename,epoch,pkgver,...`）；旧行保留且 `name=foo-bin`、`pkgver=1.0.0`、`full_path=/var/cache/pacman/pkg/foo-bin-1.0.0-1-x86_64.pkg.tar.zst`（由 cache_directory/filename 回填） |
 | T119 | `test_migrate_backup_software_from_old_schema` ★ | 旧 backup 表（无 `name`，有 `created_at/updated_at`）迁移后：时间戳列不存在；新增 `name`；旧行保留且 **`full_path` 不被覆盖**（`/backup/sub/foo-...`）、pkgver=`1.0.0` |
 | T120 | `test_cache_entries_page_load_data_source` | 插入两条 cache：一条 name=`bar`，一条 name 为空 `baz-git-r100.abcdef-1-any.pkg.tar.zst`；`get_all_cache_entries()` 返回 2 条；bar 的 pkgver=`2.0.0`、full_path 正确；**name 为空的从文件名解析出 pkgname=`baz-git`** |
 | T121 | `test_clear_cache_software_then_reload_empty` | `clear_cache_software()` 返回删除数 1，随后 `get_all_cache_entries()` 为空 |

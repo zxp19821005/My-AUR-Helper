@@ -4,9 +4,11 @@ Arch Linux AUR 助手，使用 **Go + [MyGo](https://mygo.run/) 原生 UI** 重�
 
 旧版 Tauri + Rust 实现已归档：<https://github.com/zxp19821005/My-AUR-Helper-Tauri-Rust>
 
-## 当前状态：P0 可行性验证完成
+## 当前状态：P1 基础领域层完成
 
-仓库当前包含 MyGo 原生 UI 的 P0 验证程序（读取旧库副本并展示软件列表）：
+已完成 P1 移植：`internal/version`（版本比较/解析，T001–T051）、`internal/apperr`、`internal/model`、`internal/cache`（T124–T129）、`internal/store`（SQLite schema/迁移/CRUD/AUR 同步，T104–T123、T162–T164），并用旧库快照验证 2030 条记录只读兼容。
+
+P0 验证程序（读取旧库副本并展示软件列表）仍可运行：
 
 - 2030 条真实软件记录的只读加载与虚拟化表格（每页 50 行、排序、多选）
 - 搜索过滤与分页
@@ -44,4 +46,5 @@ go tool mygo build
 - [`docs/MIGRATION_SPEC.md`](docs/MIGRATION_SPEC.md)：从旧版迁移的完整规范（DB schema、版本规则、checker、GraphQL 约束、命令清单、移植顺序）
 - [`docs/TEST_SEMANTICS.md`](docs/TEST_SEMANTICS.md)：旧版 167 个单元测试的行为基线
 - [`docs/P0_REPORT.md`](docs/P0_REPORT.md)：P0 验证结果与结论
+- [`docs/P1_REPORT.md`](docs/P1_REPORT.md)：P1 基础领域层移植与旧库兼容验证结果
 - [`legacy-db/README.md`](legacy-db/README.md)：脱敏旧库快照说明
