@@ -1,8 +1,11 @@
-// view_pkg_detail_dialog.go 实现软件详情弹窗：从软件列表行内“查看详情”打开，
-// 以对话框形式展示基本信息、检查状态、版本与许可以及同步/检查错误。
+// view_pkg_detail_dialog.go 实现软件详情弹窗：与旧版 SoftwareDetailModal 对齐，
+// 标题居中显示包名 + 状态徽章，主体为信息表 → 状态行 → 分隔线 → AUR/上游双栏卡片，
+// 底部为居中的图标工具栏（编辑 | 同步 PKGBUILD · 更新 AUR · 检查上游 | 删除）。
 package main
 
 import (
+	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -10,6 +13,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/zxp19821005/My-AUR-Helper/internal/model"
+	"github.com/zxp19821005/My-AUR-Helper/internal/service"
 )
 
 // pkgDetailState 持有软件详情弹窗的打开状态与当前条目。
@@ -31,7 +35,7 @@ func newPkgDetailState(a *app) *pkgDetailState {
 	}
 }
 
-// open 载入指定软件包的详情并打开弹窗。
+// openDetail 载入指定软件包的详情并打开弹窗。
 func (d *pkgDetailState) openDetail(pkgname string) {
 	detail, err := d.a.sw.GetSoftwareDetail(pkgname)
 	if err != nil {
@@ -48,6 +52,22 @@ func (d *pkgDetailState) openDetail(pkgname string) {
 	d.entry.Set(entry)
 	d.langTxt.Set(softwareLanguageNames(d.a, detail.LanguageIDs))
 	d.open.Set(true)
+}
+
+// reload 重新读取当前弹窗软件包的详情（任务完成或编辑保存后调用）。
+func (d *pkgDetailState) reload() {
+	name := d.name.Peek()
+	if name == "" {
+		return
+	}
+	detail, err := d.a.sw.GetSoftwareDetail(name)
+	if err != nil || detail == nil {
+		return
+	}
+	entry, _ := d.a.sw.GetSoftwareListEntry(name)
+	d.detail.Set(detail)
+	d.entry.Set(entry)
+	d.langTxt.Set(softwareLanguageNames(d.a, detail.LanguageIDs))
 }
 
 // softwareLanguageNames 将语言 ID 列表转为逗号分隔名称。
@@ -74,154 +94,278 @@ func softwareLanguageNames(a *app, ids []int64) string {
 	return strings.Join(out, ", ")
 }
 
+// detailTone 是详情状态胶囊的语义色调。
+type detailTone int
+
+const (
+	detailToneSuccess detailTone = iota
+	detailToneDanger
+	detailToneInfo
+	detailToneWarning
+)
+
+// detailPillColors 返回色调对应的文字色与底色。
+func detailPillColors(tone detailTone) (fg, bg s.Color) {
+	switch tone {
+	case detailToneSuccess:
+		return s.Palette.Success, s.RGBA(74, 222, 128, 0.14)
+	case detailToneDanger:
+		return s.Palette.Danger, s.RGBA(248, 113, 113, 0.14)
+	case detailToneInfo:
+		return s.Palette.Accent, s.RGBA(108, 99, 255, 0.16)
+	default:
+		return s.Palette.Warning, s.RGBA(251, 191, 36, 0.16)
+	}
+}
+
+// detailPill 绘制圆角状态胶囊。
+func detailPill(text string, tone detailTone) ui.Element {
+	fg, bg := detailPillColors(tone)
+	return ui.Box().Style(s.Of(s.Padding(2, 10), s.Radius(10), s.Background(bg))).Children(func() {
+		ui.Text(text).Style(s.Of(s.FontSize(12), s.FontWeight(s.Bold), s.TextColor(fg), s.NoWrap(true)))
+	})
+}
+
+// detailInfoRow 渲染信息表的一行：固定宽度的灰色标签 + 自适应宽度的值。
+func detailInfoRow(label, value string) ui.Element {
+	return ui.Row().Style(s.Of(s.Direction(s.Horizontal), s.Align(s.Start), s.Gap(8),
+		s.Width(s.Fill), s.Padding(5, 0))).Children(func() {
+		ui.Text(label).Style(s.Of(s.Width(120), s.NoShrink(true), s.FontSize(13), s.TextColor(s.Palette.TextMuted)))
+		ui.Text(value).Style(s.Of(s.Grow(1), s.FontSize(14), s.TextColor(s.Palette.Text)))
+	})
+}
+
+// detailURLRow 渲染上游地址行（与旧版一致仅在地址非空时显示，使用强调色）。
+func detailURLRow(label, value string) ui.Element {
+	return ui.Row().Style(s.Of(s.Direction(s.Horizontal), s.Align(s.Start), s.Gap(8),
+		s.Width(s.Fill), s.Padding(5, 0))).Children(func() {
+		ui.Text(label).Style(s.Of(s.Width(120), s.NoShrink(true), s.FontSize(13), s.TextColor(s.Palette.TextMuted)))
+		ui.Text(value).Style(s.Of(s.Grow(1), s.FontSize(14), s.TextColor(s.Palette.Accent)))
+	})
+}
+
+// detailStatusItem 渲染状态行中的一项：灰色标签 + 语义色胶囊。
+func detailStatusItem(label, value string, tone detailTone) ui.Element {
+	return ui.Row().Style(s.Of(s.Direction(s.Horizontal), s.Gap(6), s.Align(s.Center))).Children(func() {
+		ui.Text(label).Style(s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted)))
+		detailPill(value, tone)
+	})
+}
+
+// detailSideCard 渲染双栏信息卡片（标题居中，无边框，与旧版 SoftwareSideCards 一致）。
+func detailSideCard(title string, rows [][2]string) ui.Element {
+	return ui.Column().Style(s.Of(s.Grow(1), s.MinWidth(0), s.Gap(2))).Children(func() {
+		ui.Row().Style(s.Of(s.Width(s.Fill), s.Justify(s.Center), s.Padding(0, 0, 4, 0))).Children(func() {
+			ui.Text(title).Style(s.Of(s.FontSize(14), s.FontWeight(s.Bold), s.TextColor(s.Palette.Text)))
+		})
+		for _, kv := range rows {
+			ui.Row().Style(s.Of(s.Direction(s.Horizontal), s.Align(s.Start), s.Gap(8),
+				s.Width(s.Fill), s.Padding(4, 0))).Children(func() {
+				ui.Text(kv[0]).Style(s.Of(s.Width(96), s.NoShrink(true), s.FontSize(13), s.TextColor(s.Palette.TextMuted)))
+				ui.Text(kv[1]).Style(s.Of(s.Grow(1), s.FontSize(14), s.TextColor(s.Palette.Text)))
+			})
+		}
+	})
+}
+
+// formatDeps 解析 AUR 依赖 JSON 数组为逗号分隔文本，非 JSON 时原样返回。
+func formatDeps(p *string) string {
+	if p == nil {
+		return "—"
+	}
+	raw := strings.TrimSpace(*p)
+	if raw == "" {
+		return "—"
+	}
+	var list []string
+	if err := json.Unmarshal([]byte(raw), &list); err == nil {
+		if len(list) == 0 {
+			return "—"
+		}
+		return strings.Join(list, ", ")
+	}
+	return raw
+}
+
+// render 构建详情弹窗（仅在打开期间显示）。
 func (d *pkgDetailState) render() {
 	ui.Dialog(d.open, func(panel ui.Element) {
 		panel.Label("软件详情")
-		panel.Style(s.Of(s.Width(660), s.MaxWidth(660)))
-		ui.Text(func() string { return "详情: " + d.name.Get() }).Style(sTitle)
-		ui.ScrollView().Style(s.Of(s.Width(s.Fill), s.MaxHeight(440), s.Padding(0, 4, 0, 4))).
-			Scrollbars(false).Children(func() {
-			ui.Show(func() bool { return d.detail.Get() != nil }, func() {
-				d.renderInfo()
-				ui.Divider()
-				d.renderStatus()
-				ui.Divider()
-				d.renderVersions()
-				ui.Divider()
-				d.renderMeta()
+		panel.Style(s.Of(s.Width(720), s.MaxWidth(720), s.Gap(8)))
+		ui.Dynamic(func() {
+			det := d.detail.Get()
+			if det == nil {
+				return
+			}
+			// 标题（居中包名）与状态徽章
+			ui.Row().Style(s.Of(s.Width(s.Fill), s.Justify(s.Center))).Children(func() {
+				ui.Text(d.name.Get()).Style(s.Of(s.FontSize(15), s.FontWeight(s.Bold), s.TextColor(s.Palette.Text)))
+			})
+			ui.Row().Style(s.Of(s.Width(s.Fill), s.Justify(s.Center))).Children(func() {
+				if det.IsOutdated {
+					detailPill("需更新", detailToneWarning)
+				} else {
+					detailPill("已最新", detailToneSuccess)
+				}
+			})
+			// 可滚动主体
+			ui.ScrollView().Style(s.Of(s.Width(s.Fill), s.MaxHeight(470), s.Padding(0, 4))).Scrollbars(false).Children(func() {
+				ui.Column().Style(s.Of(s.Width(s.Fill), s.Gap(8))).Children(func() {
+					// 信息表
+					ui.Column().Style(s.Of(s.Width(s.Fill), s.Gap(1))).Children(func() {
+						detailInfoRow("包描述", optStr(det.AurPkgdesc))
+						if det.UpstreamURL != nil && strings.TrimSpace(*det.UpstreamURL) != "" {
+							detailURLRow("上游地址", strings.TrimSpace(*det.UpstreamURL))
+						}
+						detailInfoRow("运行时依赖", formatDeps(det.Depends))
+						detailInfoRow("构建依赖", formatDeps(det.MakeDepends))
+						detailInfoRow("可选依赖", formatDeps(det.OptDepends))
+						detailInfoRow("编程语言", d.langTxt.Get())
+					})
+					// 状态行
+					ui.Divider()
+					ui.Row().Style(s.Of(s.Direction(s.Horizontal), s.Gap(16), s.Wrap(true),
+						s.Align(s.Center), s.Width(s.Fill))).Children(func() {
+						if det.AutoCheckEnabled {
+							detailStatusItem("自动检查", "已启用", detailToneSuccess)
+						} else {
+							detailStatusItem("自动检查", "已禁用", detailToneDanger)
+						}
+						if det.CheckTestVersions {
+							detailStatusItem("测试版本", "已启用", detailToneSuccess)
+						} else {
+							detailStatusItem("测试版本", "已禁用", detailToneDanger)
+						}
+						if det.CheckBinaryFiles {
+							detailStatusItem("二进制文件", "已启用", detailToneSuccess)
+						} else {
+							detailStatusItem("二进制文件", "已禁用", detailToneDanger)
+						}
+						detailStatusItem("上游检查器", checkerTypeLabel(det.CheckerTypeID), detailToneInfo)
+						if det.SkipCheckUpstream {
+							detailStatusItem("跳过上游检查", "已跳过", detailToneDanger)
+						} else {
+							detailStatusItem("跳过上游检查", "未跳过", detailToneSuccess)
+						}
+					})
+					// 分隔线
+					ui.Divider()
+					// AUR 信息 / 上游信息 双栏
+					ui.Row().Style(s.Of(s.Direction(s.Horizontal), s.Align(s.Start), s.Gap(16), s.Width(s.Fill))).Children(func() {
+						detailSideCard("AUR 信息", [][2]string{
+							{"AUR 版本", optStr(det.AurVersion)},
+							{"AUR License", optStr(det.AurLicenseName)},
+							{"最后提交", formatUnix(det.AurLastUpdated)},
+						})
+						detailSideCard("上游信息", [][2]string{
+							{"上游版本", optStr(det.UpstreamVersion)},
+							{"上游 License", optStr(det.UpstreamLicenseName)},
+							{"上次检查", formatUnix(det.UpstreamLastChecked)},
+						})
+					})
+					// 同步/检查错误（有值时显示）
+					if e := d.entry.Get(); e != nil {
+						if e.AurSyncError != nil && strings.TrimSpace(*e.AurSyncError) != "" {
+							ui.Text("AUR 同步错误：" + strings.TrimSpace(*e.AurSyncError)).Style(sDanger)
+						}
+						if e.UpstreamCheckError != nil && strings.TrimSpace(*e.UpstreamCheckError) != "" {
+							ui.Text("上游检查错误：" + strings.TrimSpace(*e.UpstreamCheckError)).Style(sDanger)
+						}
+					}
+				})
+			})
+			// 底部工具栏
+			d.renderFooterToolbar()
+		})
+	})
+}
+
+// detailToolDivider 绘制工具栏中的竖分隔条。
+func detailToolDivider() ui.Element {
+	return ui.Box().Style(s.Of(s.Width(1), s.Height(24), s.Background(s.Palette.Border)))
+}
+
+// detailToolBtn 创建方形纯图标工具按钮（36×36，18px 语义着色图标，带 Tooltip）。
+func detailToolBtn[I ui.SVGValue](icon I, label string, disabled func() bool, on func()) ui.Element {
+	el := ui.Button("").Label(label).Tooltip(label).OnClick(on).
+		Style(s.Of(s.Width(36), s.Height(36), s.Padding(0), s.Gap(0),
+			s.Align(s.Center), s.Justify(s.Center), s.Radius(6),
+			s.Background(s.Transparent), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+			s.Hover(s.Background(s.Palette.SurfaceHover))))
+	if disabled != nil {
+		el.Disabled(disabled)
+	}
+	el.Children(func() {
+		ui.Icon(icon).Style(s.Of(s.Width(18), s.Height(18),
+			s.TextColor(buttonIconColor(buttonIconToneFor(icon, label)))))
+	})
+	return el
+}
+
+// renderFooterToolbar 渲染弹窗底部居中工具栏（编辑 | 同步PKGBUILD · 更新AUR · 检查上游 | 删除）。
+func (d *pkgDetailState) renderFooterToolbar() {
+	busy := func() bool { return d.a.running.Get() }
+	ui.Divider()
+	ui.Row().Style(s.Of(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center),
+		s.Justify(s.Center), s.Width(s.Fill), s.Padding(2, 0))).Children(func() {
+		detailToolBtn(ic.Edit, "编辑", nil, func() {
+			name := d.name.Peek()
+			d.a.pkgForm.openEdit(name, d.reload)
+		})
+		detailToolDivider()
+		detailToolBtn(ic.SyncPkgbuild, "同步 PKGBUILD", busy, func() {
+			name := d.name.Peek()
+			c := ui.Current()
+			d.a.startTask(c, "同步 PKGBUILD："+name+"…", func(ctx context.Context, report func(string, float64)) string {
+				dir, ok := d.a.st.GetSettingValue("aur_packages_dir")
+				dir = strings.TrimSpace(dir)
+				if !ok || dir == "" {
+					return "AUR 文件目录未配置，请先在设置中填写 aur_packages_dir"
+				}
+				report("读取本地 PKGBUILD…", 0.2)
+				res, err := service.SyncFromPkgbuild(d.a.st, dir, name)
+				if err != nil {
+					return "同步 PKGBUILD 失败: " + err.Error()
+				}
+				if res.Synced == 0 {
+					return "未找到本地 PKGBUILD 或包名不匹配：" + name
+				}
+				report("PKGBUILD 同步完成", 1)
+				return fmt.Sprintf("PKGBUILD 同步完成：更新 %d 个包", res.Updated)
 			})
 		})
-		ui.Row().Style(sRowEnd).Children(func() {
-			btn(d.a, ic.Edit, "编辑").OnClick(func() {
-				name := d.name.Peek()
+		detailToolBtn(ic.RefreshCcw, "更新 AUR 信息", busy, func() {
+			name := d.name.Peek()
+			c := ui.Current()
+			d.a.startTask(c, "更新 AUR 信息："+name+"…", func(ctx context.Context, report func(string, float64)) string {
+				defer d.a.withSyncStages(report)()
+				res, err := d.a.syncSvc.UpdateAurInfo(ctx, []string{name})
+				if err != nil {
+					return "更新失败: " + err.Error()
+				}
+				return fmt.Sprintf("AUR 信息更新完成：成功 %d，失败 %d", res.Updated, res.Failed)
+			})
+		})
+		detailToolBtn(ic.Search, "检查上游更新", busy, func() {
+			runCheckTask(d.a, ui.Current(), []string{d.name.Peek()})
+		})
+		detailToolDivider()
+		detailToolBtn(ic.Delete, "删除", busy, func() {
+			name := d.name.Peek()
+			det := d.detail.Peek()
+			if det == nil {
+				return
+			}
+			d.a.confirm("删除软件", "确认删除 "+name+" 及其关联数据？", func() {
+				if _, err := d.a.sw.BatchDeleteSoftware([]string{name}); err != nil {
+					ui.Current().Toast("删除失败: " + err.Error())
+					return
+				}
 				d.open.Set(false)
-				d.a.pkgForm.openEdit(name, nil)
+				ui.Current().Toast("已删除 " + name)
+				d.a.pkgP.reload()
+				d.a.dashP.reload()
 			})
-			primaryBtn(d.a, ic.Clear, "关闭").OnClick(func() { d.open.Set(false) })
-		})
-	})
-}
-
-func (d *pkgDetailState) renderInfo() {
-	ui.Column().Style(s.Of(s.Gap(6), s.Width(s.Fill))).Children(func() {
-		ui.Text("基本信息").Style(sSubTitle)
-		infoRow("描述", func() string {
-			if det := d.detail.Get(); det != nil {
-				return optStr(det.AurPkgdesc)
-			}
-			return "—"
-		})
-		infoRow("上游地址", func() string {
-			if det := d.detail.Get(); det != nil {
-				return optStr(det.UpstreamURL)
-			}
-			return "—"
-		})
-		infoRow("依赖", func() string {
-			if det := d.detail.Get(); det != nil {
-				return joinOptional(det.Depends, det.MakeDepends, det.OptDepends)
-			}
-			return "—"
-		})
-	})
-}
-
-func (d *pkgDetailState) renderStatus() {
-	ui.Column().Style(s.Of(s.Gap(6), s.Width(s.Fill))).Children(func() {
-		ui.Text("检查状态").Style(sSubTitle)
-		infoRow("包类型 / 版本正则", func() string {
-			det := d.detail.Get()
-			if det == nil {
-				return "—"
-			}
-			return packageTypeLabel(det.PackageTypeID) + " / " + optStr(det.VersionExtractRegex)
-		})
-		infoRow("检查器", func() string {
-			if det := d.detail.Get(); det != nil {
-				return checkerTypeLabel(det.CheckerTypeID)
-			}
-			return "—"
-		})
-		b := func(v bool) string {
-			if v {
-				return "是"
-			}
-			return "否"
-		}
-		infoRow("检查选项", func() string {
-			det := d.detail.Get()
-			if det == nil {
-				return "—"
-			}
-			return fmt.Sprintf("自动检查: %s · 测试版本: %s · 二进制文件: %s · 跳过上游检查: %s",
-				b(det.AutoCheckEnabled), b(det.CheckTestVersions), b(det.CheckBinaryFiles), b(det.SkipCheckUpstream))
-		})
-		infoRow("需更新", func() string {
-			if det := d.detail.Get(); det != nil {
-				return b(det.IsOutdated)
-			}
-			return "—"
-		})
-	})
-}
-
-func (d *pkgDetailState) renderVersions() {
-	ui.Column().Style(s.Of(s.Gap(6), s.Width(s.Fill))).Children(func() {
-		ui.Text("版本信息").Style(sSubTitle)
-		infoRow("AUR 版本", func() string {
-			if det := d.detail.Get(); det != nil {
-				return optStr(det.AurVersion)
-			}
-			return "—"
-		})
-		infoRow("AUR 最后提交", func() string {
-			if det := d.detail.Get(); det != nil {
-				return formatUnix(det.AurLastUpdated)
-			}
-			return "—"
-		})
-		infoRow("上游版本", func() string {
-			if det := d.detail.Get(); det != nil {
-				return optStr(det.UpstreamVersion)
-			}
-			return "—"
-		})
-		infoRow("上游检查时间", func() string {
-			if det := d.detail.Get(); det != nil {
-				return formatUnix(det.UpstreamLastChecked)
-			}
-			return "—"
-		})
-	})
-}
-
-func (d *pkgDetailState) renderMeta() {
-	ui.Column().Style(s.Of(s.Gap(6), s.Width(s.Fill))).Children(func() {
-		ui.Text("许可证与语言").Style(sSubTitle)
-		infoRow("AUR 许可证", func() string {
-			if det := d.detail.Get(); det != nil {
-				return optStr(det.AurLicenseName)
-			}
-			return "—"
-		})
-		infoRow("上游许可证", func() string {
-			if det := d.detail.Get(); det != nil {
-				return optStr(det.UpstreamLicenseName)
-			}
-			return "—"
-		})
-		infoRow("编程语言", func() string { return d.langTxt.Get() })
-		infoRow("AUR 同步错误", func() string {
-			if e := d.entry.Get(); e != nil {
-				return optStr(e.AurSyncError)
-			}
-			return "—"
-		})
-		infoRow("上游检查错误", func() string {
-			if e := d.entry.Get(); e != nil {
-				return optStr(e.UpstreamCheckError)
-			}
-			return "—"
 		})
 	})
 }

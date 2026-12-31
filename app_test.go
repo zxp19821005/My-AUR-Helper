@@ -459,7 +459,7 @@ func TestColumnsAutoWidthAndDetailDialog(t *testing.T) {
 		t.Fatalf("点击查看详情失败: %v", err)
 	}
 	tt.Frame()
-	if !a.pkgDetail.open.Get() || !tt.HasText("详情: alpha") || !tt.HasText("版本信息") {
+	if !a.pkgDetail.open.Get() || !tt.HasText("alpha") || !tt.HasText("AUR 信息") || !tt.HasText("上游信息") {
 		t.Fatalf("查看详情弹窗未打开或内容缺失: %v", tt.Texts())
 	}
 	if got := a.router.Path(); got != "/packages" {

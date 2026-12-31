@@ -286,6 +286,10 @@ func (a *app) reloadRoute(path string) {
 	case path == "/logs":
 		a.logP.reload()
 	}
+	// 详情弹窗打开时，任务完成或列表刷新后同步载入最新详情。
+	if a.pkgDetail != nil && a.pkgDetail.open.Peek() {
+		a.pkgDetail.reload()
+	}
 }
 
 // routeBase 将详情路径映射到侧栏导航项。
