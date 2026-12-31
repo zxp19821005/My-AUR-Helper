@@ -271,14 +271,10 @@ func pkgColumns() []ui.TableColumn {
 }
 
 func (p *packagesPage) render() {
-	ui.Dynamic(func() {
-		_ = p.items.Get()
-		_ = p.chosen.Len()
-		ui.Column().Style(sPage).Children(func() {
-			p.renderToolbar()
-			p.renderTable()
-			p.renderFooter()
-		})
+	ui.Column().Style(sPage).Children(func() {
+		p.renderToolbar()
+		p.renderTable()
+		p.renderFooter()
 	})
 }
 

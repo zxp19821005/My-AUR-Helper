@@ -52,7 +52,7 @@ func CheckGitHubGitDescribe(ctx context.Context, client *http.Client, owner, rep
 	}
 
 	if latestTag != "" && hash != "" {
-		count := getCommitCountSinceTag(ctx, client, owner, repo, latestTag, defaultBranch)
+		count := getCommitCountSinceTag(ctx, client, owner, repo, token, latestTag, defaultBranch)
 		var v string
 		if count >= 0 {
 			v = fmt.Sprintf("%s.r%d.g%s", latestTag, count, hash)
@@ -62,7 +62,7 @@ func CheckGitHubGitDescribe(ctx context.Context, client *http.Client, owner, rep
 		return &v, nil
 	}
 	if hash != "" {
-		total := getTotalCommitCount(ctx, client, owner, repo, defaultBranch)
+		total := getTotalCommitCount(ctx, client, owner, repo, token, defaultBranch)
 		var v string
 		if total >= 0 {
 			v = fmt.Sprintf("r%d.%s", total, hash)
@@ -74,14 +74,14 @@ func CheckGitHubGitDescribe(ctx context.Context, client *http.Client, owner, rep
 	return nil, nil
 }
 
-func getCommitCountSinceTag(ctx context.Context, client *http.Client, owner, repo, tag, branch string) int {
+func getCommitCountSinceTag(ctx context.Context, client *http.Client, owner, repo, token, tag, branch string) int {
 	var tags []struct {
 		Name   string `json:"name"`
 		Commit struct {
 			SHA string `json:"sha"`
 		} `json:"commit"`
 	}
-	status, err := getJSON(ctx, client, TagsFirstURL(owner, repo, 100), "", &tags)
+	status, err := getJSON(ctx, client, TagsFirstURL(owner, repo, 100), token, &tags)
 	if err != nil || status < 200 || status >= 300 {
 		return -1
 	}
@@ -98,15 +98,15 @@ func getCommitCountSinceTag(ctx context.Context, client *http.Client, owner, rep
 	var data struct {
 		AheadBy *int `json:"ahead_by"`
 	}
-	status, err = getJSON(ctx, client, CompareURL(owner, repo, tagCommit, branch), "", &data)
+	status, err = getJSON(ctx, client, CompareURL(owner, repo, tagCommit, branch), token, &data)
 	if err != nil || status < 200 || status >= 300 || data.AheadBy == nil {
 		return -1
 	}
 	return *data.AheadBy
 }
 
-func getTotalCommitCount(ctx context.Context, client *http.Client, owner, repo, branch string) int {
-	req, err := newGitHubRequest(ctx, http.MethodGet, CommitsURL(owner, repo, branch), "")
+func getTotalCommitCount(ctx context.Context, client *http.Client, owner, repo, token, branch string) int {
+	req, err := newGitHubRequest(ctx, http.MethodGet, CommitsURL(owner, repo, branch), token)
 	if err != nil {
 		return -1
 	}

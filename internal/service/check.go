@@ -54,6 +54,15 @@ func NewCheckService(st *store.Store) *CheckService {
 	return &CheckService{Store: st, Client: client, GitHubClient: ghClient, Tokens: tokens, RetryCount: retry}
 }
 
+// withFreshSettings 返回携带最新 Token/超时设置的副本，使设置页修改 Token 后无需重启即可生效。
+func (s *CheckService) withFreshSettings() *CheckService {
+	cp := *s
+	cp.Tokens.GitHubToken, _ = s.Store.GetSettingValue("github_token")
+	cp.Tokens.GiteeToken, _ = s.Store.GetSettingValue("gitee_token")
+	cp.Tokens.GitLabToken, _ = s.Store.GetSettingValue("gitlab_token")
+	return &cp
+}
+
 // checkTask 是内部检查任务。
 type checkTask struct {
 	sw     model.SoftwareInfo
@@ -169,6 +178,7 @@ func (s *CheckService) runCheck(ctx context.Context, sws []model.SoftwareInfo) (
 	if len(sws) == 0 {
 		return []CheckItemResult{}, nil
 	}
+	s = s.withFreshSettings()
 	aurVersions, err := s.Store.GetAurVersionsMap()
 	if err != nil {
 		return nil, err

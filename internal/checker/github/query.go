@@ -8,8 +8,10 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 
 	"github.com/zxp19821005/My-AUR-Helper/internal/httpclient"
+	"github.com/zxp19821005/My-AUR-Helper/internal/logging"
 )
 
 // RefsPageLimit 是 refs connection 单页上限（GitHub schema 硬限制 100）。
@@ -60,23 +62,50 @@ func QueryChunk(ctx context.Context, client *http.Client, repos [][2]string, tok
 	}
 	resp, err := client.Do(req)
 	if err != nil {
+		logging.Warnf("github", "GraphQL 请求异常: %v", err)
 		return nil
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
+	if err != nil {
+		logging.Warnf("github", "GraphQL 响应读取失败: %v", err)
 		return nil
 	}
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		reason := githubAPIMessage(body)
+		if resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusTooManyRequests {
+			logging.Warnf("github", "GraphQL 批量查询失败 HTTP %d（可能触发限流）: %s", resp.StatusCode, reason)
+		} else {
+			logging.Warnf("github", "GraphQL 批量查询失败 HTTP %d: %s", resp.StatusCode, reason)
+		}
 		return nil
 	}
 	var top struct {
-		Data map[string]json.RawMessage `json:"data"`
+		Data   map[string]json.RawMessage `json:"data"`
+		Errors []struct {
+			Message string `json:"message"`
+		} `json:"errors"`
+		Message string `json:"message"`
 	}
 	if err := json.Unmarshal(body, &top); err != nil {
+		logging.Warnf("github", "GraphQL 响应解析失败: %v", err)
 		return nil
 	}
+	if len(top.Errors) > 0 {
+		msgs := make([]string, 0, len(top.Errors))
+		for _, e := range top.Errors {
+			if e.Message != "" {
+				msgs = append(msgs, e.Message)
+			}
+		}
+		if len(msgs) > 0 {
+			logging.Warnf("github", "GraphQL 返回错误: %s", strings.Join(msgs, "; "))
+		}
+	}
 	if top.Data == nil {
+		if top.Message != "" {
+			logging.Warnf("github", "GraphQL 请求失败: %s", top.Message)
+		}
 		return nil
 	}
 	out := make(map[string]json.RawMessage, len(top.Data))

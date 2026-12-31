@@ -4,12 +4,16 @@ package github
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"regexp"
+	"strings"
 
+	"github.com/zxp19821005/My-AUR-Helper/internal/apperr"
 	"github.com/zxp19821005/My-AUR-Helper/internal/checker"
 	"github.com/zxp19821005/My-AUR-Helper/internal/httpclient"
+	"github.com/zxp19821005/My-AUR-Helper/internal/logging"
 	"github.com/zxp19821005/My-AUR-Helper/internal/version"
 )
 
@@ -26,6 +30,20 @@ func newGitHubRequest(ctx context.Context, method, url, token string) (*http.Req
 	return req, nil
 }
 
+func githubAPIMessage(body []byte) string {
+	var v struct {
+		Message string `json:"message"`
+	}
+	if json.Unmarshal(body, &v) == nil && v.Message != "" {
+		return v.Message
+	}
+	s := strings.TrimSpace(string(body))
+	if len(s) > 200 {
+		s = s[:200]
+	}
+	return s
+}
+
 func getJSON(ctx context.Context, client *http.Client, url, token string, out any) (int, error) {
 	if client == nil {
 		client = httpclient.Shared()
@@ -36,12 +54,39 @@ func getJSON(ctx context.Context, client *http.Client, url, token string, out an
 	}
 	resp, err := client.Do(req)
 	if err != nil {
+		logging.Warnf("github", "GitHub 请求异常: %s: %v", url, err)
 		return 0, err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		io.Copy(io.Discard, resp.Body)
-		return resp.StatusCode, nil
+		errBody, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+		msg := githubAPIMessage(errBody)
+		switch resp.StatusCode {
+		case http.StatusUnauthorized:
+			reason := "GitHub Token 无效或已过期（HTTP 401），请在设置中更新 github_token"
+			logging.Warnf("github", "%s", reason)
+			return resp.StatusCode, apperr.New(apperr.CodeVersionCheckError, reason)
+		case http.StatusForbidden, http.StatusTooManyRequests:
+			lower := strings.ToLower(msg)
+			rateLimited := resp.StatusCode == http.StatusTooManyRequests ||
+				strings.Contains(lower, "rate limit") ||
+				resp.Header.Get("X-RateLimit-Remaining") == "0"
+			if rateLimited {
+				var reason string
+				if token == "" {
+					reason = fmt.Sprintf("GitHub API 触发限流（HTTP %d）：未配置 GitHub Token，匿名请求每小时仅 60 次，请在设置中填写 github_token", resp.StatusCode)
+				} else {
+					reason = fmt.Sprintf("GitHub API 触发限流（HTTP %d）：请稍后重试或检查 Token 配额", resp.StatusCode)
+				}
+				logging.Warnf("github", "%s [%s]", reason, url)
+				return resp.StatusCode, apperr.New(apperr.CodeVersionCheckError, reason)
+			}
+			logging.Warnf("github", "GitHub 请求被拒绝 HTTP %d: %s (%s)", resp.StatusCode, url, msg)
+			return resp.StatusCode, nil
+		default:
+			logging.Warnf("github", "GitHub 请求失败 HTTP %d: %s (%s)", resp.StatusCode, url, msg)
+			return resp.StatusCode, nil
+		}
 	}
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
@@ -49,6 +94,7 @@ func getJSON(ctx context.Context, client *http.Client, url, token string, out an
 	}
 	if out != nil {
 		if err := json.Unmarshal(body, out); err != nil {
+			logging.Warnf("github", "GitHub 响应解析失败: %s: %v", url, err)
 			return resp.StatusCode, err
 		}
 	}
@@ -72,7 +118,10 @@ func CheckGitHubTags(ctx context.Context, client *http.Client, owner, repo, toke
 		url := TagsPageURL(owner, repo, perPage, page)
 		var tags []tagItem
 		status, err := getJSON(ctx, client, url, token, &tags)
-		if err != nil || status < 200 || status >= 300 {
+		if err != nil {
+			return nil, err
+		}
+		if status < 200 || status >= 300 {
 			break
 		}
 		if len(tags) == 0 {

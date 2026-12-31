@@ -10,6 +10,7 @@ import (
 	"github.com/zxp19821005/My-AUR-Helper/internal/checker/factory"
 	"github.com/zxp19821005/My-AUR-Helper/internal/checker/github"
 	"github.com/zxp19821005/My-AUR-Helper/internal/httpclient"
+	"github.com/zxp19821005/My-AUR-Helper/internal/logging"
 	"github.com/zxp19821005/My-AUR-Helper/internal/model"
 )
 
@@ -34,6 +35,14 @@ func (s *CheckService) batchCheck(ctx context.Context, tasks []checkTask) (map[s
 		rest = append(rest, t)
 	}
 	ghToken := s.Tokens.GitHubToken
+	if ghToken == "" {
+		for _, t := range rest {
+			if t.isGH {
+				logging.Warnf("check", "未配置 GitHub Token，GitHub 检查将使用匿名 API（每小时 60 次，易触发限流）")
+				break
+			}
+		}
+	}
 	var ghItems []github.BatchItem
 	var ghTasks []checkTask
 	var directREST []checkTask
