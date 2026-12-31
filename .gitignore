@@ -1,0 +1,11 @@
+# MyGo 构建产物与开发目录
+build/
+.mygo/
+
+# 本地数据库副本（快照见 legacy-db/）
+/my_aur_helper.db
+*.db-wal
+*.db-shm
+
+# 本地 AI 记忆/工具目录
+.workbuddy/

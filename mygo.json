@@ -1,0 +1,6 @@
+{
+  "name": "My-AUR-Helper",
+  "identifier": "com.zxp19821005.aur-helper",
+  "version": "0.1.0",
+  "out": "build"
+}
