@@ -362,6 +362,16 @@ func TestStatusBarHidesCancelAndColumnsMatchLegacy(t *testing.T) {
 	if tt.HasExactText("检查器") {
 		t.Fatalf("软件列表不应显示旧的检查器列: %v", tt.Texts())
 	}
+	for _, want := range []string{"新增", "同步 AUR", "更新上游信息", "删除", "按更新筛选", "按包类型筛选", "按检查器筛选", "筛选", "刷新"} {
+		if !tt.HasText(want) {
+			t.Fatalf("软件工具栏缺少 %q: %v", want, tt.Texts())
+		}
+	}
+	for _, gone := range []string{"检查全部筛选结果", "更新 AUR 信息", "按维护者同步", "从 PKGBUILD 同步", "导入 AUR 包", "批量删除", "清空选择"} {
+		if tt.HasText(gone) {
+			t.Fatalf("软件工具栏不应再显示 %q: %v", gone, tt.Texts())
+		}
+	}
 	a.router.Push("/backup")
 	tt.Frame()
 	for _, want := range []string{"Epoch", "版本", "PkgRel", "架构", "子目录"} {
