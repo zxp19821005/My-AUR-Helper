@@ -197,20 +197,20 @@ func (d *pkgDetailState) render() {
 			if det == nil {
 				return
 			}
-			// 标题（居中包名）与状态徽章
-			ui.Row().Style(s.Of(s.Width(s.Fill), s.Justify(s.Center))).Children(func() {
+			// 标题（居中包名，可选中复制）与状态徽章
+			ui.Row().Style(s.Of(s.Width(s.Fill), s.Justify(s.Center))).Selectable().Children(func() {
 				ui.Text(d.name.Get()).Style(s.Of(s.FontSize(15), s.FontWeight(s.Bold), s.TextColor(s.Palette.Text)))
 			})
-			ui.Row().Style(s.Of(s.Width(s.Fill), s.Justify(s.Center))).Children(func() {
+			ui.Row().Style(s.Of(s.Width(s.Fill), s.Justify(s.Center))).Selectable().Children(func() {
 				if det.IsOutdated {
 					detailPill("需更新", detailToneWarning)
 				} else {
 					detailPill("已最新", detailToneSuccess)
 				}
 			})
-			// 可滚动主体
+			// 可滚动主体（整块文本可拖选/双击/Ctrl+C 复制）
 			ui.ScrollView().Style(s.Of(s.Width(s.Fill), s.MaxHeight(470), s.Padding(0, 4))).Scrollbars(false).Children(func() {
-				ui.Column().Style(s.Of(s.Width(s.Fill), s.Gap(8))).Children(func() {
+				ui.Column().Style(s.Of(s.Width(s.Fill), s.Gap(8))).Selectable().Children(func() {
 					// 信息表
 					ui.Column().Style(s.Of(s.Width(s.Fill), s.Gap(1))).Children(func() {
 						detailInfoRow("包描述", optStr(det.AurPkgdesc))
@@ -307,7 +307,7 @@ func (d *pkgDetailState) renderFooterToolbar() {
 	busy := func() bool { return d.a.running.Get() }
 	ui.Divider()
 	ui.Row().Style(s.Of(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center),
-		s.Justify(s.Center), s.Width(s.Fill), s.Padding(2, 0))).Children(func() {
+		s.Justify(s.End), s.Width(s.Fill), s.Padding(2, 0))).Children(func() {
 		detailToolBtn(ic.Edit, "编辑", nil, func() {
 			name := d.name.Peek()
 			d.a.pkgForm.openEdit(name, d.reload)
