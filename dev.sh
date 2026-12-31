@@ -16,8 +16,8 @@
 #   - help ：显示用法。
 #
 # 环境变量：
-#   MY_AUR_HELPER_DB  指定数据库路径（默认 /tmp/my_aur_helper.db，
-#                     不存在时自动从 legacy-db/my_aur_helper.db.gz 解压）
+#   MY_AUR_HELPER_DB  指定数据库路径（默认与生产版共用
+#                     ~/.config/my_aur_helper/my_aur_helper.db）
 #   GOPROXY           Go 模块代理（默认 goproxy.io + proxy.golang.org）
 #
 # 用法：
@@ -44,39 +44,33 @@ err()  { echo -e "${RED}[$(ts)] [ERROR]${NC} $1"; }
 # 国内网络优先走 goproxy.io，避免下载大模块（如 modernc.org/sqlite）卡住
 export GOPROXY="${GOPROXY:-https://goproxy.io,https://proxy.golang.org,direct}"
 
-# 准备只读数据库副本：未显式指定 MY_AUR_HELPER_DB 时用 /tmp 副本，
-# 避免与旧版 Tauri 应用同时写同一个 ~/.config 下的数据库。
+# 准备数据库：开发版与生产版共用同一个 ~/.config/my_aur_helper 目录和数据库，
+# 不再区分开发/生产目录；未显式指定 MY_AUR_HELPER_DB 时使用正式数据库路径。
 prepare_db() {
+    local config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/my_aur_helper"
+    local db="$config_dir/my_aur_helper.db"
     if [[ -n "${MY_AUR_HELPER_DB:-}" ]]; then
-        if [[ ! -f "$MY_AUR_HELPER_DB" ]]; then
-            err "MY_AUR_HELPER_DB 指向的数据库不存在: $MY_AUR_HELPER_DB"
-            exit 1
-        fi
-        ok "使用指定数据库: $MY_AUR_HELPER_DB"
-        export MY_AUR_HELPER_DB
-        return
-    fi
-
-    local db="/tmp/my_aur_helper.db"
-    if [[ ! -f "$db" ]]; then
-        if [[ -f "$ROOT_DIR/legacy-db/my_aur_helper.db.gz" ]]; then
-            info "解压旧版数据库快照到 $db ..."
-            gzip -dc "$ROOT_DIR/legacy-db/my_aur_helper.db.gz" > "$db"
-            ok "数据库副本已就绪: $db"
-        else
-            warn "未找到 legacy-db/my_aur_helper.db.gz，尝试使用 ~/.config 下的旧库（只读）"
-            local real_db="$HOME/.config/com.zxp19821005.aur-helper/my_aur_helper.db"
-            if [[ -f "$real_db" ]]; then
-                db="$real_db"
-                ok "使用旧库: $db"
-            else
-                err "找不到任何可用数据库，请设置 MY_AUR_HELPER_DB"
-                exit 1
+        db="$MY_AUR_HELPER_DB"
+        if [[ ! -f "$db" ]]; then
+            mkdir -p "$(dirname "$db")"
+            if [[ -f "$ROOT_DIR/legacy-db/my_aur_helper.db.gz" ]]; then
+                info "解压旧版数据库快照到 $db ..."
+                gzip -dc "$ROOT_DIR/legacy-db/my_aur_helper.db.gz" > "$db"
             fi
         fi
     else
-        ok "复用已有数据库副本: $db"
+        mkdir -p "$config_dir"
+        if [[ ! -f "$db" ]]; then
+            if [[ -f "$ROOT_DIR/legacy-db/my_aur_helper.db.gz" ]]; then
+                info "解压旧版数据库快照到 $db ..."
+                gzip -dc "$ROOT_DIR/legacy-db/my_aur_helper.db.gz" > "$db"
+            else
+                err "找不到数据库且无 legacy-db 快照，请设置 MY_AUR_HELPER_DB"
+                exit 1
+            fi
+        fi
     fi
+    ok "使用数据库: $db"
     export MY_AUR_HELPER_DB="$db"
 }
 
@@ -97,12 +91,13 @@ usage() {
   help    显示本帮助
 
 环境变量:
-  MY_AUR_HELPER_DB  数据库路径（默认 /tmp/my_aur_helper.db，自动从快照解压）
+  MY_AUR_HELPER_DB  数据库路径（默认 ~/.config/my_aur_helper/my_aur_helper.db，自动从快照解压）
   GOPROXY           Go 模块代理（默认 ${GOPROXY}）
 EOF
 }
 
 cmd_dev() {
+    clear
     prepare_db
     info "启动 MyGo 原生开发模式（热重载：改代码自动重编译并重启）"
     info "数据库: $MY_AUR_HELPER_DB"

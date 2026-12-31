@@ -37,6 +37,15 @@ func configRoot() string {
 	return filepath.Join(base, "my_aur_helper")
 }
 
+// setupAppPaths 将 MyGo 自身使用的用户数据/缓存/日志目录统一到 ~/.config/my_aur_helper，
+// 开发版与生产版共用同一目录，避免在 ~/.config 下按“开发/生产”分别新建多个文件夹。
+func setupAppPaths() {
+	root := configRoot()
+	mygo.App.SetPath(mygo.PathUserData, root)
+	mygo.App.SetPath(mygo.PathCache, filepath.Join(root, "cache"))
+	mygo.App.SetPath(mygo.PathLogs, filepath.Join(root, "logs"))
+}
+
 // migrateLegacyPaths 把旧配置目录 com.zxp19821005.aur-helper 写入的路径设置
 // （日志目录、内存缓存目录）迁移到新的 my_aur_helper 配置目录。
 func migrateLegacyPaths(st *store.Store) {
@@ -92,6 +101,7 @@ func main() {
 	dbFlag := flag.String("db", defaultDBPath(), "SQLite 数据库路径")
 	flag.Parse()
 
+	setupAppPaths()
 	st, err := store.Open(*dbFlag)
 	if err != nil {
 		log.Fatalf("打开数据库失败: %v", err)
