@@ -37,10 +37,9 @@ var (
 	sStatusBar  = s.Of(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center), s.Width(s.Fill),
 		s.Padding(6, 10), s.Background(s.Palette.Surface), s.BorderWidth(1),
 		s.BorderColor(s.Palette.Border), s.Radius(10))
-	sDash     = s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Padding(12), s.Gap(8))
-	sDashCard = s.Of(s.Grow(1), s.MinWidth(0), s.Padding(8, 10), s.Gap(6), s.BorderWidth(1),
-		s.BorderColor(s.Palette.Border), s.Radius(8), s.Background(s.Palette.Surface))
-	sDashNum    = s.Of(s.FontSize(19), s.FontWeight(s.Bold), s.NoWrap(true))
+	sDash      = s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Padding(12), s.Gap(8))
+	sDashCardV = s.Of(s.Grow(1), s.MinWidth(0), s.Padding(12), s.Gap(8), s.BorderWidth(1),
+		s.BorderColor(s.Palette.Border), s.Radius(10), s.Background(s.Palette.Surface))
 	sDashTitle  = s.Of(s.FontSize(13), s.FontWeight(s.Bold))
 	sSidebarCol = s.Of(s.Width(204), s.Height(s.Fill), s.Direction(s.Vertical), s.Gap(4),
 		s.Padding(10, 8), s.Background(s.Palette.Surface), s.BorderWidth(1),
@@ -63,6 +62,7 @@ var navItems = []sidebarItem{
 	{"/cache", "缓存管理", "主要页面", ic.Cache},
 	{"/proxy", "代理设置", "主要页面", ic.Proxy},
 	{"/settings", "设置", "工具与管理", ic.Settings},
+	{"/tools", "维护工具", "工具与管理", ic.Wrench},
 	{"/licenses", "许可证管理", "工具与管理", ic.Licenses},
 	{"/languages", "编程语言管理", "工具与管理", ic.Languages},
 	{"/logs", "日志查看", "工具与管理", ic.Logs},

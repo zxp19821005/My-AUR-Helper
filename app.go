@@ -69,6 +69,7 @@ type app struct {
 	licP    *licensePage
 	langP   *languagePage
 	logP    *logsPage
+	toolsP  *toolsPage
 }
 
 // newApp 组装服务与页面状态；缓存管理器可为 nil（测试时禁用缓存）。
@@ -110,6 +111,7 @@ func newApp(st *store.Store, dbPath string, cacheMgr *cache.Manager) *app {
 	a.licP = newLicensePage(a)
 	a.langP = newLanguagePage(a)
 	a.logP = newLogsPage(a)
+	a.toolsP = newToolsPage(a)
 	a.reloadRoute("/")
 	return a
 }
@@ -168,6 +170,9 @@ func (a *app) view() {
 				case r.Match("/logs"):
 					r.Title("日志查看")
 					a.logP.render()
+				case r.Match("/tools"):
+					r.Title("维护工具")
+					a.toolsP.render()
 				default:
 					ui.Text("页面不存在")
 				}

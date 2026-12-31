@@ -87,6 +87,23 @@ func TestDashboardViewAndNavigation(t *testing.T) {
 	}
 }
 
+// TestToolsPageFromSidebar 校验仪表盘不再展示模块入口，维护工具位于侧栏“工具与管理”下。
+func TestToolsPageFromSidebar(t *testing.T) {
+	a, _ := newTestApp(t)
+	tt := ui.NewTester(a.view, 1400, 950)
+	tt.Frame()
+	if tt.HasText("模块入口") {
+		t.Fatalf("仪表盘仍包含模块入口: %v", tt.Texts())
+	}
+	if err := tt.Click("维护工具"); err != nil {
+		t.Fatalf("点击侧栏维护工具失败: %v", err)
+	}
+	tt.Frame()
+	if !tt.HasText("校验上游 URL") || !tt.HasText("查询已安装包") {
+		t.Fatalf("维护工具页内容缺失: %v", tt.Texts())
+	}
+}
+
 func TestPackagesSearchAndDetail(t *testing.T) {
 	a, st := newTestApp(t)
 	tt := ui.NewTester(a.view, 1400, 950)
@@ -302,7 +319,7 @@ func TestViewNoReactiveWriteWarnings(t *testing.T) {
 	tt.Frame()
 	routes := []string{
 		"/packages", "/packages/demo-bin", "/updates", "/backup", "/cache",
-		"/proxy", "/settings", "/licenses", "/languages", "/logs", "/",
+		"/proxy", "/settings", "/tools", "/licenses", "/languages", "/logs", "/",
 	}
 	for _, r := range routes {
 		a.router.Push(r)

@@ -21,7 +21,7 @@ type iconPack struct {
 	// 业务操作
 	Scan, BackupTo, Dedup, TestBatch, TestSingle, ParseProxy, ClearTable, FullCleanup *ui.SVG
 	PreloadTag, UpdatePreview, UpdateApply, Install, SyncPkgbuild, FileDiff, FileCode *ui.SVG
-	MemoryStick, Clock, Save, Reset, Check, Zap, List, Wifi, Eye, EyeOff              *ui.SVG
+	MemoryStick, Clock, Save, Reset, Check, Zap, List, Wifi, Eye, EyeOff, Wrench      *ui.SVG
 	// 分页 / 方向
 	PageFirst, PagePrev, PageNext, PageLast   *ui.SVG
 	ArrowLeft, ArrowRight, ArrowUp, ArrowDown *ui.SVG
@@ -66,7 +66,7 @@ func loadIcons() *iconPack {
 		FileCode: parse("file-code"), MemoryStick: parse("memory-stick"),
 		Clock: parse("clock"), Save: parse("save"), Reset: parse("rotate-ccw"),
 		Check: parse("check"), Zap: parse("zap"), List: parse("list"),
-		Wifi: parse("wifi"), Eye: parse("eye"), EyeOff: parse("eye-off"),
+		Wifi: parse("wifi"), Eye: parse("eye"), EyeOff: parse("eye-off"), Wrench: parse("wrench"),
 
 		PageFirst: parse("home"), PagePrev: parse("chevron-left"),
 		PageNext: parse("chevron-right"), PageLast: parse("skip-forward"),
