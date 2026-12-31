@@ -38,11 +38,9 @@ func newPkgDetailState(a *app) *pkgDetailState {
 func (d *pkgDetailState) openDetail(pkgname string) {
 	detail, err := d.a.sw.GetSoftwareDetail(pkgname)
 	if err != nil {
-		ui.Current().Toast("读取详情失败: " + err.Error())
 		return
 	}
 	if detail == nil {
-		ui.Current().Toast("软件包不存在: " + pkgname)
 		return
 	}
 	entry, _ := d.a.sw.GetSoftwareListEntry(pkgname)
@@ -348,11 +346,9 @@ func (d *pkgDetailState) renderFooterToolbar() {
 			}
 			d.a.confirm("删除软件", "确认删除 "+name+" 及其关联数据？", func() {
 				if _, err := d.a.sw.BatchDeleteSoftware([]string{name}); err != nil {
-					ui.Current().Toast("删除失败: " + err.Error())
 					return
 				}
 				d.open.Set(false)
-				ui.Current().Toast("已删除 " + name)
 				d.a.pkgP.reload()
 				d.a.dashP.reload()
 			})

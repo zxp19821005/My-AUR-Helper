@@ -125,7 +125,6 @@ func (p *logsPage) renderToolbar() {
 					p.errMsg.Set("清空失败: " + err.Error())
 					return
 				}
-				ui.Current().Toast("已清空当天日志")
 				p.reload()
 			})
 		})

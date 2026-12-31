@@ -21,7 +21,6 @@ func (p *proxyPage) renderToolbar() {
 		}).Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
 			ids := p.selectedIDs()
 			if len(ids) == 0 {
-				ui.Current().Toast("没有可测试的代理")
 				return
 			}
 			c := ui.Current()
@@ -101,7 +100,6 @@ func (p *proxyPage) renderEditDialog() {
 				p.editOpen.Set(false)
 				p.a.confirm("删除代理", "确定删除该代理及其测试记录？", func() {
 					if err := p.a.proxy.DeleteProxy(id); err != nil {
-						ui.Current().Toast("删除失败: " + err.Error())
 						return
 					}
 					p.chosen.Delete(id)
@@ -112,11 +110,9 @@ func (p *proxyPage) renderEditDialog() {
 			primaryBtn(p.a, ic.Save, "保存").OnClick(func() {
 				id := p.editID.Peek()
 				if err := p.a.proxy.UpdateProxy(id, p.editName.Peek(), p.editURL.Peek(), p.editType.Peek()); err != nil {
-					ui.Current().Toast("保存失败: " + err.Error())
 					return
 				}
 				if err := p.a.proxy.SetProxyActive(id, p.editActive.Peek()); err != nil {
-					ui.Current().Toast("保存启用状态失败: " + err.Error())
 					return
 				}
 				p.editOpen.Set(false)
@@ -160,11 +156,9 @@ func (p *proxyPage) renderRowActions(it model.ProxyInfo) {
 			id, name := it.ProxyID, it.ProxyName
 			p.a.confirm("删除代理", fmt.Sprintf("确定删除代理 %s 及其测试记录？", name), func() {
 				if err := p.a.proxy.DeleteProxy(id); err != nil {
-					ui.Current().Toast("删除失败: " + err.Error())
 					return
 				}
 				p.chosen.Delete(id)
-				ui.Current().Toast("已删除代理 " + name)
 				p.reload()
 			})
 		})

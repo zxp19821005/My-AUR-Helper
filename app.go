@@ -228,7 +228,6 @@ type runningTask struct {
 // startTask 在后台执行独占长任务，主线程只通过 c.Post 更新进度信号与 toast。
 func (a *app) startTask(c *ui.Context, title string, work func(ctx context.Context, report func(msg string, frac float64)) string) {
 	if a.running.Peek() {
-		c.Toast("已有任务在运行，请等待完成或取消")
 		return
 	}
 	a.launchTask(c, title, false, nil, work)
@@ -238,12 +237,10 @@ func (a *app) startTask(c *ui.Context, title string, work func(ctx context.Conte
 // 同一 key 的任务在运行期间不可重复启动，不同 key 可同时运行。
 func (a *app) startParallelTask(c *ui.Context, keys []string, title string, work func(ctx context.Context, report func(msg string, frac float64)) string) {
 	if a.hasExclusiveTask() || (a.running.Peek() && len(a.tasks) == 0) {
-		c.Toast("已有任务在运行，请等待完成或取消")
 		return
 	}
 	for _, key := range keys {
 		if key != "" && a.busyKeys.PeekHas(key) {
-			c.Toast("该任务正在运行，请稍候")
 			return
 		}
 	}
@@ -303,7 +300,6 @@ func (a *app) launchTask(c *ui.Context, title string, parallel bool, keys []stri
 			} else {
 				a.refreshTaskSignals()
 			}
-			c.Toast(msg)
 			a.reloadRoute(path)
 		})
 	}()

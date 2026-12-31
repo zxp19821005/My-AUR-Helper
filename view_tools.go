@@ -103,19 +103,15 @@ func (p *toolsPage) renderTagCacheGroup() {
 		})
 		btn(p.a, ic.ClearTable, "清空 Tags 缓存").OnClick(func() {
 			p.a.confirm("清空 Tags 缓存", "确定清空 github_tag_cache 表全部记录？", func() {
-				n, err := service.ClearGitHubTagCache(p.a.st)
-				if err != nil {
-					ui.Current().Toast("清空失败: " + err.Error())
+				if _, err := service.ClearGitHubTagCache(p.a.st); err != nil {
 					return
 				}
-				ui.Current().Toast(fmt.Sprintf("已清空 %d 条 tags 缓存", n))
 			})
 		})
 		btn(p.a, ic.PreloadTag, "预加载 Tags 缓存").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
 			p.a.prompt("预加载 GitHub tags 缓存", "输入 owner/repo（如 electron/electron）", "", func(repo string) {
 				parts := strings.SplitN(strings.TrimSpace(repo), "/", 2)
 				if len(parts) != 2 || parts[0] == "" || parts[1] == "" {
-					ui.Current().Toast("格式应为 owner/repo")
 					return
 				}
 				owner, name := parts[0], parts[1]

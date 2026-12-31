@@ -35,13 +35,11 @@ func (p *backupPage) renderToolbar() {
 			})
 			btn(p.a, ic.ClearTable, "清空记录").OnClick(func() {
 				p.a.confirm("清空备份记录", "确定清空 backup_software 表全部记录（不删除磁盘文件）？", func() {
-					n, err := service.ClearBackupSoftware(p.a.st)
-					if err != nil {
+					if _, err := service.ClearBackupSoftware(p.a.st); err != nil {
 						p.errMsg.Set("清空失败: " + err.Error())
 						return
 					}
 					p.chosen.Clear()
-					ui.Current().Toast(fmt.Sprintf("已清空 %d 条备份记录", n))
 					p.reload()
 				})
 			})
@@ -70,21 +68,12 @@ func (p *backupPage) renderToolbar() {
 			btn(p.a, ic.Delete, "删除所选").OnClick(func() {
 				entries := p.selectedEntries()
 				if len(entries) == 0 {
-					ui.Current().Toast("没有可删除的备份")
 					return
 				}
 				p.a.confirm("删除备份", fmt.Sprintf("确定删除 %d 条备份（同时删除磁盘文件）？", len(entries)), func() {
-					failed := 0
 					for _, it := range entries {
-						if err := service.DeleteBackup(p.a.st, it.ID); err != nil {
-							failed++
-						}
+						_ = service.DeleteBackup(p.a.st, it.ID)
 						p.chosen.Delete(it.ID)
-					}
-					if failed > 0 {
-						ui.Current().Toast(fmt.Sprintf("删除完成，%d 条失败", failed))
-					} else {
-						ui.Current().Toast(fmt.Sprintf("已删除 %d 条备份", len(entries)))
 					}
 					p.reload()
 				})
@@ -92,7 +81,6 @@ func (p *backupPage) renderToolbar() {
 			btn(p.a, ic.Info, "安装信息").OnClick(func() {
 				entries := p.selectedEntries()
 				if len(entries) != 1 {
-					ui.Current().Toast("请选择一条备份查看安装信息")
 					return
 				}
 				info, err := service.PacmanPackageInfo(context.Background(), entries[0].FullPath)
@@ -105,7 +93,6 @@ func (p *backupPage) renderToolbar() {
 			primaryBtn(p.a, ic.Install, "安装所选").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
 				entries := p.selectedEntries()
 				if len(entries) == 0 {
-					ui.Current().Toast("没有可安装的备份")
 					return
 				}
 				c := ui.Current()
@@ -168,7 +155,6 @@ func (p *backupPage) renderRowActions(it model.BackupSoftwareEntry) {
 			if !service.CheckSudoersConfig(ctx, p.a.st) {
 				cmd, err := service.GetSudoersCommand(ctx, p.a.st)
 				if err != nil {
-					ui.Current().Toast("检查 sudoers 失败: " + err.Error())
 					return
 				}
 				p.a.showText("备份安装免密 sudoers 未配置", cmd)
@@ -188,11 +174,9 @@ func (p *backupPage) renderRowActions(it model.BackupSoftwareEntry) {
 			id, name := it.ID, it.Filename
 			p.a.confirm("删除备份", "确定删除备份文件 "+name+"（同时删除数据库记录）？", func() {
 				if err := service.DeleteBackup(p.a.st, id); err != nil {
-					ui.Current().Toast("删除失败: " + err.Error())
 					return
 				}
 				p.chosen.Delete(id)
-				ui.Current().Toast("已删除备份文件 " + name)
 				p.reload()
 			})
 		})

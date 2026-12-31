@@ -124,7 +124,6 @@ func (p *updatesPage) renderToolbar() {
 		btn(p.a, ic.UpdatePreview, "预览 diff").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
 			names := p.targets()
 			if len(names) == 0 {
-				ui.Current().Toast("没有可预览的软件包")
 				return
 			}
 			previews := p.a.upd.PreviewSoftwareUpdates(names)
@@ -134,7 +133,6 @@ func (p *updatesPage) renderToolbar() {
 		primaryBtn(p.a, ic.UpdateApply, "应用写回").Disabled(func() bool { return p.a.running.Get() || len(p.targets()) == 0 }).OnClick(func() {
 			names := p.targets()
 			if len(names) == 0 {
-				ui.Current().Toast("没有可应用的软件包")
 				return
 			}
 			p.a.confirm("应用软件更新", fmt.Sprintf("将备份为 PKGBUILD.bak 并写回 %d 个 PKGBUILD（pkgrel 重置为 1），确定继续？", len(names)), func() {

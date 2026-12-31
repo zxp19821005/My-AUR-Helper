@@ -116,7 +116,6 @@ func (p *languagePage) renderToolbar() {
 			name := p.selected.Peek()
 			p.a.confirm("删除语言", fmt.Sprintf("确定删除编程语言 %s？", name), func() {
 				if err := p.a.enums.DeleteLanguage(name); err != nil {
-					ui.Current().Toast("删除失败: " + err.Error())
 					return
 				}
 				p.selected.Set("")
@@ -159,10 +158,8 @@ func (p *languagePage) renderTable() {
 					rowActionBtn(ic.Delete, "删除", nil, func() {
 						p.a.confirm("删除编程语言", fmt.Sprintf("确定删除编程语言 %q 吗？", lang.Name), func() {
 							if err := p.a.enums.DeleteLanguage(lang.Name); err != nil {
-								ui.Current().Toast("删除失败: " + err.Error())
 								return
 							}
-							ui.Current().Toast("已删除编程语言")
 							if p.selected.Peek() == lang.Name {
 								p.selected.Set("")
 							}

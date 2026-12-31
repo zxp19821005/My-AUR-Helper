@@ -2,7 +2,6 @@
 package main
 
 import (
-	"fmt"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
@@ -80,7 +79,6 @@ func (f *pkgFormState) openAdd(after func()) {
 func (f *pkgFormState) openEdit(pkgname string, after func()) {
 	sw, err := f.a.sw.GetSoftware(pkgname)
 	if err != nil || sw == nil {
-		ui.Current().Toast("读取软件失败: " + pkgname)
 		return
 	}
 	f.editingID.Set(sw.SoftwareID)
@@ -205,7 +203,6 @@ func (f *pkgFormState) save() {
 		return
 	}
 	f.open.Set(false)
-	ui.Current().Toast(fmt.Sprintf("已保存软件 %s", pkgname))
 	if f.after != nil {
 		f.after()
 	}

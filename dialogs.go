@@ -68,7 +68,6 @@ func (a *app) showText(title, content string) {
 // runAsyncText 在后台执行可能阻塞的任务，完成后用文本对话框展示结果。
 func (a *app) runAsyncText(c *ui.Context, title string, work func(ctx context.Context) (string, error)) {
 	if a.running.Peek() {
-		c.Toast("已有任务在运行，请等待完成或取消")
 		return
 	}
 	ctx, cancel := context.WithCancel(context.Background())

@@ -36,7 +36,6 @@ func (d *detailPage) saveStatus() {
 		return
 	}
 	d.msg.Set("状态已保存")
-	ui.Current().Toast("状态已保存")
 	d.reload(d.current)
 }
 
@@ -67,7 +66,6 @@ func (d *detailPage) renderSideCards() {
 							lic = &v
 						}
 						if err := d.a.sw.SetSoftwareLicense(det.SoftwareID, lic); err != nil {
-							ui.Current().Toast("设置许可证失败: " + err.Error())
 							return
 						}
 						d.reload(d.current)
@@ -114,7 +112,6 @@ func (d *detailPage) promptLanguage(det *model.SoftwareDetail) {
 		if v != "" && v != "—" {
 			langs, err := d.a.enums.GetLanguages()
 			if err != nil {
-				ui.Current().Toast("读取语言失败: " + err.Error())
 				return
 			}
 			found := false
@@ -129,14 +126,12 @@ func (d *detailPage) promptLanguage(det *model.SoftwareDetail) {
 			if !found {
 				id, err := d.a.enums.UpsertLanguage(&model.EnumProgrammingLanguage{Name: v})
 				if err != nil {
-					ui.Current().Toast("创建语言失败: " + err.Error())
 					return
 				}
 				langID = &id
 			}
 		}
 		if err := d.a.sw.SetSoftwareLanguage(det.SoftwareID, langID); err != nil {
-			ui.Current().Toast("设置语言失败: " + err.Error())
 			return
 		}
 		d.reload(d.current)
@@ -180,7 +175,6 @@ func (d *detailPage) renderToolbar() {
 			}
 			d.a.confirm("删除软件", "确定删除 "+name+" 及其关联数据？", func() {
 				if err := d.a.sw.DeleteSoftware(det.SoftwareID); err != nil {
-					ui.Current().Toast("删除失败: " + err.Error())
 					return
 				}
 				d.a.router.Push("/packages")

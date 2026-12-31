@@ -121,7 +121,6 @@ func (p *licensePage) renderToolbar() {
 			}
 			p.a.confirm("删除许可证", fmt.Sprintf("确定删除许可证 %s？", lic.SPDXID), func() {
 				if err := p.a.enums.DeleteLicense(lic.ID); err != nil {
-					ui.Current().Toast("删除失败: " + err.Error())
 					return
 				}
 				p.selected.Set(0)
@@ -175,10 +174,8 @@ func (p *licensePage) renderTable() {
 					rowActionBtn(ic.Delete, "删除", nil, func() {
 						p.a.confirm("删除许可证", fmt.Sprintf("确定删除 License %q 吗？", lic.SPDXID), func() {
 							if err := p.a.enums.DeleteLicense(lic.ID); err != nil {
-								ui.Current().Toast("删除失败: " + err.Error())
 								return
 							}
-							ui.Current().Toast("已删除 License")
 							if p.selected.Peek() == lic.ID {
 								p.selected.Set(0)
 							}

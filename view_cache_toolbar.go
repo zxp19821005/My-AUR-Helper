@@ -46,20 +46,17 @@ func (p *cachePage) renderToolbar() {
 			})
 			btn(p.a, ic.ClearTable, "清空记录").OnClick(func() {
 				p.a.confirm("清空缓存记录", "确定清空 cache_software 表全部记录（不删除磁盘文件）？", func() {
-					n, err := p.a.st.ClearCacheSoftware()
-					if err != nil {
+					if _, err := p.a.st.ClearCacheSoftware(); err != nil {
 						p.errMsg.Set("清空失败: " + err.Error())
 						return
 					}
 					p.chosen.Clear()
-					ui.Current().Toast(fmt.Sprintf("已清空 %d 条缓存记录", n))
 					p.reload()
 				})
 			})
 			btn(p.a, ic.Delete, "删除所选").OnClick(func() {
 				entries := p.selectedEntries()
 				if len(entries) == 0 {
-					ui.Current().Toast("没有可删除的缓存记录")
 					return
 				}
 				ids := make([]int64, 0, len(entries))
@@ -68,12 +65,10 @@ func (p *cachePage) renderToolbar() {
 					p.chosen.Delete(it.ID)
 				}
 				p.a.confirm("删除缓存记录", fmt.Sprintf("确定删除 %d 条缓存记录（不删除磁盘文件）？", len(ids)), func() {
-					n, err := p.a.st.DeleteCacheSoftwareBatch(ids)
-					if err != nil {
+					if _, err := p.a.st.DeleteCacheSoftwareBatch(ids); err != nil {
 						p.errMsg.Set("删除失败: " + err.Error())
 						return
 					}
-					ui.Current().Toast(fmt.Sprintf("已删除 %d 条缓存记录", n))
 					p.reload()
 				})
 			})
@@ -92,7 +87,6 @@ func (p *cachePage) renderToolbar() {
 			btn(p.a, ic.BackupTo, "备份所选到子目录").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
 				entries := p.selectedEntries()
 				if len(entries) == 0 {
-					ui.Current().Toast("没有可备份的缓存包")
 					return
 				}
 				filenames := make([]string, 0, len(entries))
@@ -116,7 +110,6 @@ func (p *cachePage) renderToolbar() {
 			btn(p.a, ic.Info, "缓存包信息").OnClick(func() {
 				entries := p.selectedEntries()
 				if len(entries) != 1 {
-					ui.Current().Toast("请选择一条缓存查看包信息")
 					return
 				}
 				info, err := service.GetCachePackageInfo(p.a.st, entries[0].FullPath)
@@ -129,7 +122,6 @@ func (p *cachePage) renderToolbar() {
 			primaryBtn(p.a, ic.Install, "安装所选").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
 				entries := p.selectedEntries()
 				if len(entries) == 0 {
-					ui.Current().Toast("没有可安装的缓存包")
 					return
 				}
 				c := ui.Current()
@@ -201,8 +193,7 @@ func (p *cachePage) renderToolbar() {
 			})
 			btn(p.a, ic.FullCleanup, "清理自定义缓存").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
 				p.a.confirm("清理自定义缓存", "将删除已启用自定义缓存目录中的包文件（跳过系统缓存目录），确定继续？", func() {
-					msg := service.CleanCustomCacheDirs(p.a.st)
-					ui.Current().Toast(msg)
+					_ = service.CleanCustomCacheDirs(p.a.st)
 					p.reload()
 				})
 			})
@@ -230,7 +221,6 @@ func (p *cachePage) renderRowActions(it model.CacheSoftwareEntry) {
 			if !service.CheckCacheInstallSudoers(ctx, p.a.st) {
 				cmd, err := service.GetCacheInstallSudoersCommand(ctx, p.a.st)
 				if err != nil {
-					ui.Current().Toast("检查 sudoers 失败: " + err.Error())
 					return
 				}
 				p.a.showText("缓存安装免密 sudoers 未配置", cmd)
@@ -249,13 +239,10 @@ func (p *cachePage) renderRowActions(it model.CacheSoftwareEntry) {
 		rowActionBtn(ic.Delete, "删除", nil, func() {
 			id, name := it.ID, it.Filename
 			p.a.confirm("删除缓存记录", "确定删除缓存记录 "+name+"（不删除磁盘文件）？", func() {
-				n, err := p.a.st.DeleteCacheSoftwareBatch([]int64{id})
-				if err != nil {
-					ui.Current().Toast("删除失败: " + err.Error())
+				if _, err := p.a.st.DeleteCacheSoftwareBatch([]int64{id}); err != nil {
 					return
 				}
 				p.chosen.Delete(id)
-				ui.Current().Toast(fmt.Sprintf("已删除 %d 条缓存记录", n))
 				p.reload()
 			})
 		})

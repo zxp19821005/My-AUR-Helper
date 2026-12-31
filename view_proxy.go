@@ -124,23 +124,19 @@ func (p *proxyPage) render() {
 					})
 				})
 				btn(p.a, ic.ParseProxy, "解析本地规则").OnClick(func() {
-					n, err := p.a.proxy.ParseProxyFile()
-					if err != nil {
+					if _, err := p.a.proxy.ParseProxyFile(); err != nil {
 						p.a.showText("解析失败", err.Error())
 						return
 					}
-					ui.Current().Toast(fmt.Sprintf("解析完成，写入 %d 条代理", n))
 					p.reload()
 				})
 				btn(p.a, ic.ClearTable, "清空").OnClick(func() {
 					p.a.confirm("清空代理表", "确定删除全部代理及其测试记录？", func() {
-						n, err := p.a.proxy.ClearProxyTables()
-						if err != nil {
+						if _, err := p.a.proxy.ClearProxyTables(); err != nil {
 							p.errMsg.Set("清空失败: " + err.Error())
 							return
 						}
 						p.chosen.Clear()
-						ui.Current().Toast(fmt.Sprintf("已清空代理表（%d 条）", n))
 						p.reload()
 					})
 				})

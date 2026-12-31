@@ -44,7 +44,6 @@ func (p *packagesPage) renderToolbar() {
 			btn(p.a, ic.Search, "更新上游信息").Disabled(func() bool { return p.a.taskBusy(batchCheckUpstreamKey) }).OnClick(func() {
 				names := p.targets()
 				if len(names) == 0 {
-					ui.Current().Toast("没有可更新的软件包")
 					return
 				}
 				runCheckTask(p.a, ui.Current(), names, []string{batchCheckUpstreamKey})
@@ -52,17 +51,13 @@ func (p *packagesPage) renderToolbar() {
 			btn(p.a, ic.Delete, "删除").OnClick(func() {
 				names := p.targets()
 				if len(names) == 0 {
-					ui.Current().Toast("没有可删除的软件包")
 					return
 				}
 				p.a.confirm("批量删除软件", fmt.Sprintf("确定删除 %d 个软件包及其关联数据？", len(names)), func() {
-					n, err := p.a.sw.BatchDeleteSoftware(names)
-					if err != nil {
-						ui.Current().Toast("批量删除失败: " + err.Error())
+					if _, err := p.a.sw.BatchDeleteSoftware(names); err != nil {
 						return
 					}
 					p.chosen.Clear()
-					ui.Current().Toast(fmt.Sprintf("已删除 %d 个软件包", n))
 					p.reload()
 					p.a.dashP.reload()
 				})
@@ -160,11 +155,9 @@ func (p *packagesPage) renderRowActions(it model.SoftwareListEntry) {
 		rowActionBtn(ic.Delete, "删除", nil, func() {
 			p.a.confirm("删除软件", "确认删除 "+name+" 及其关联数据？", func() {
 				if _, err := p.a.sw.BatchDeleteSoftware([]string{name}); err != nil {
-					ui.Current().Toast("删除失败: " + err.Error())
 					return
 				}
 				p.chosen.Delete(name)
-				ui.Current().Toast("已删除 " + name)
 				p.reload()
 				p.a.dashP.reload()
 			})
