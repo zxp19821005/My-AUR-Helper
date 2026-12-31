@@ -106,7 +106,6 @@ func (p *proxyPage) renderEditDialog() {
 					p.reload()
 				})
 			})
-			btn(p.a, ic.Clear, "取消").OnClick(func() { p.editOpen.Set(false) })
 			primaryBtn(p.a, ic.Save, "保存").OnClick(func() {
 				id := p.editID.Peek()
 				if err := p.a.proxy.UpdateProxy(id, p.editName.Peek(), p.editURL.Peek(), p.editType.Peek()); err != nil {
@@ -118,6 +117,7 @@ func (p *proxyPage) renderEditDialog() {
 				p.editOpen.Set(false)
 				p.reload()
 			})
+			btn(p.a, ic.Clear, "关闭").OnClick(func() { p.editOpen.Set(false) })
 		})
 	})
 }

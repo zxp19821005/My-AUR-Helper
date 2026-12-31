@@ -163,10 +163,10 @@ func (f *pkgFormState) render() {
 			ui.Text(f.errMsg).Style(sDanger)
 		})
 		ui.Row().Style(sRowEnd).Children(func() {
-			btn(f.a, ic.Clear, "取消").OnClick(func() { f.open.Set(false) })
 			primaryBtn(f.a, ic.Save, "保存").OnClick(func() {
 				f.save()
 			})
+			btn(f.a, ic.Clear, "关闭").OnClick(func() { f.open.Set(false) })
 		})
 	})
 }

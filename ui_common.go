@@ -18,7 +18,7 @@ var (
 	sPage       = s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Padding(0, 10, 10, 8), s.Gap(8))
 	sRow        = s.Of(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center))
 	sRowFill    = s.Of(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center), s.Width(s.Fill))
-	sRowEnd     = s.Of(s.Direction(s.Horizontal), s.Gap(8), s.Justify(s.End))
+	sRowEnd     = s.Of(s.Direction(s.Horizontal), s.Gap(8), s.Justify(s.End), s.Width(s.Fill))
 	sGrow       = s.Of(s.Grow(1), s.Height(0), s.Width(s.Fill))
 	sTitle      = s.Of(s.FontSize(18), s.FontWeight(s.Bold))
 	sSubTitle   = s.Of(s.FontSize(14), s.FontWeight(s.Bold))

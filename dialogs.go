@@ -9,19 +9,18 @@ import (
 
 func (a *app) renderDialogs() {
 	ui.AlertDialog(a.confirmOpen, a.confirmTitle, a.confirmMsg,
-		ui.AlertButton{Label: "取消"},
 		ui.AlertButton{Label: "确定", Destructive: true, OnClick: func() {
 			if a.confirmAction != nil {
 				a.confirmAction()
 			}
-		}})
+		}},
+		ui.AlertButton{Label: "关闭"})
 	ui.Dialog(a.promptOpen, func(panel ui.Element) {
 		panel.Label(a.promptTitle.Peek())
 		ui.Text(a.promptTitle).Style(sTitle)
 		ui.Text(a.promptHint).Style(sMuted)
 		ui.TextInput(a.promptValue).Label(a.promptTitle.Peek()).Focus()
 		ui.Row().Style(sRowEnd).Children(func() {
-			btn(a, ic.Clear, "取消").OnClick(func() { a.promptOpen.Set(false) })
 			primaryBtn(a, ic.Check, "确定").OnClick(func() {
 				v := a.promptValue.Peek()
 				a.promptOpen.Set(false)
@@ -29,6 +28,7 @@ func (a *app) renderDialogs() {
 					a.promptAction(v)
 				}
 			})
+			btn(a, ic.Clear, "关闭").OnClick(func() { a.promptOpen.Set(false) })
 		})
 	})
 	ui.Dialog(a.textOpen, func(panel ui.Element) {

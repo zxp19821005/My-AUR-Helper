@@ -217,7 +217,6 @@ func (p *licensePage) renderEditDialog() {
 			ui.Text(p.editErr).Style(sDanger)
 		})
 		ui.Row().Style(sRowEnd).Children(func() {
-			btn(p.a, ic.Clear, "取消").OnClick(func() { p.editOpen.Set(false) })
 			primaryBtn(p.a, ic.Save, "保存").OnClick(func() {
 				spdx := strings.TrimSpace(p.editSPDX.Peek())
 				full := strings.TrimSpace(p.editFull.Peek())
@@ -238,6 +237,7 @@ func (p *licensePage) renderEditDialog() {
 				p.editOpen.Set(false)
 				p.reload()
 			})
+			btn(p.a, ic.Clear, "关闭").OnClick(func() { p.editOpen.Set(false) })
 		})
 	})
 }

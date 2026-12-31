@@ -382,5 +382,7 @@ func (d *pkgDetailState) renderFooterToolbar() {
 				d.a.dashP.reload()
 			})
 		})
+		detailToolDivider()
+		detailToolBtn(ic.Clear, "关闭", nil, func() { d.open.Set(false) })
 	})
 }
