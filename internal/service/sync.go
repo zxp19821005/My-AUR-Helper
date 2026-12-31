@@ -26,14 +26,20 @@ type SyncService struct {
 	PackagesDir   string
 	// OnProgress 可选逐包进度回调（同步长任务）。
 	OnProgress func(current, total int, pkgname, message string)
-	// OnStage 可选阶段进度回调：frac 为 0..1 的总进度，message 为阶段说明。
-	OnStage func(frac float64, message string)
 }
 
-// stage 汇报阶段进度。
-func (s *SyncService) stage(frac float64, message string) {
-	if s.OnStage != nil {
-		s.OnStage(frac, message)
+// stageKey 是保存阶段进度回调的上下文键。
+type stageKey struct{}
+
+// WithStage 返回携带阶段进度回调的上下文；多个并行同步任务各自持有独立回调互不干扰。
+func WithStage(ctx context.Context, fn func(frac float64, message string)) context.Context {
+	return context.WithValue(ctx, stageKey{}, fn)
+}
+
+// stage 汇报阶段进度：优先使用上下文中的回调。
+func (s *SyncService) stage(ctx context.Context, frac float64, message string) {
+	if fn, ok := ctx.Value(stageKey{}).(func(float64, string)); ok && fn != nil {
+		fn(frac, message)
 	}
 }
 
@@ -77,7 +83,7 @@ func (s *SyncService) fetchAurData(ctx context.Context, pkgnames []string) []map
 }
 
 // upsertProgress 在批量写入阶段按百分比节流汇报进度与任务文字。
-func (s *SyncService) upsertProgress(done, total int, fracBase, fracSpan float64, name string) {
+func (s *SyncService) upsertProgress(ctx context.Context, done, total int, fracBase, fracSpan float64, name string) {
 	if total <= 0 {
 		return
 	}
@@ -90,7 +96,7 @@ func (s *SyncService) upsertProgress(done, total int, fracBase, fracSpan float64
 		return
 	}
 	frac := fracBase + fracSpan*float64(done)/float64(total)
-	s.stage(frac, fmt.Sprintf("写入 AUR 数据 %d/%d：%s", done, total, name))
+	s.stage(ctx, frac, fmt.Sprintf("写入 AUR 数据 %d/%d：%s", done, total, name))
 }
 
 // upsertPkgnames 将给定包名列表批量同步写入数据库，返回结果统计。
@@ -99,7 +105,7 @@ func (s *SyncService) upsertPkgnames(ctx context.Context, pkgnames []string) *Sy
 	sort.Strings(pkgnames)
 	total := len(pkgnames)
 	logging.Infof("sync", "开始同步 AUR 数据：共 %d 个包（归档优先=%v，批次大小=%d）", total, s.UseArchive, s.BatchSize)
-	s.stage(0.02, fmt.Sprintf("拉取 AUR 元数据（共 %d 个包）…", total))
+	s.stage(ctx, 0.02, fmt.Sprintf("拉取 AUR 元数据（共 %d 个包）…", total))
 	rows := s.fetchAurData(ctx, pkgnames)
 	byName := make(map[string]map[string]any, len(rows))
 	for _, r := range rows {
@@ -108,13 +114,13 @@ func (s *SyncService) upsertPkgnames(ctx context.Context, pkgnames []string) *Sy
 		}
 	}
 	logging.Infof("sync", "AUR 元数据拉取完成：请求 %d 个包，返回 %d 条，开始写入数据库", total, len(byName))
-	s.stage(0.4, fmt.Sprintf("写入 AUR 数据（0/%d）…", total))
+	s.stage(ctx, 0.4, fmt.Sprintf("写入 AUR 数据（0/%d）…", total))
 	// 归档可能只返回部分包，缺失的用 RPC 单包补齐。
 	for i, name := range pkgnames {
 		if s.OnProgress != nil {
 			s.OnProgress(i+1, total, name, "同步 AUR 信息")
 		}
-		s.upsertProgress(i+1, total, 0.4, 0.6, name)
+		s.upsertProgress(ctx, i+1, total, 0.4, 0.6, name)
 		data, ok := byName[name]
 		if !ok {
 			res.Failed++
@@ -223,7 +229,7 @@ func (s *SyncService) UpdateAurInfo(ctx context.Context, pkgnames []string) (*Up
 		}
 	}
 	logging.Infof("sync", "开始更新 AUR 信息：共 %d 个包", len(targets))
-	s.stage(0.05, fmt.Sprintf("拉取 AUR 信息（共 %d 个包）…", len(targets)))
+	s.stage(ctx, 0.05, fmt.Sprintf("拉取 AUR 信息（共 %d 个包）…", len(targets)))
 	rows := s.fetchAurData(ctx, targets)
 	dataByName := make(map[string]map[string]any, len(rows))
 	for _, r := range rows {
@@ -234,7 +240,7 @@ func (s *SyncService) UpdateAurInfo(ctx context.Context, pkgnames []string) (*Up
 	logging.Infof("sync", "AUR 信息拉取完成：请求 %d 个包，返回 %d 条", len(targets), len(dataByName))
 	res := &UpdateAurInfoResult{}
 	for i, name := range targets {
-		s.upsertProgress(i+1, len(targets), 0.1, 0.9, name)
+		s.upsertProgress(ctx, i+1, len(targets), 0.1, 0.9, name)
 		sw, ok := byName[name]
 		if !ok {
 			continue

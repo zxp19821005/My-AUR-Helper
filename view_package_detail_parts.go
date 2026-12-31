@@ -145,16 +145,22 @@ func (d *detailPage) promptLanguage(det *model.SoftwareDetail) {
 
 func (d *detailPage) renderToolbar() {
 	ui.Row().Style(sRowFill).Children(func() {
-		primaryBtn(d.a, ic.Check, "检查上游").Disabled(func() bool { return d.a.running.Get() }).OnClick(func() {
+		primaryBtn(d.a, ic.Check, "检查上游").Disabled(func() bool {
+			name := d.current
+			return d.a.taskBusy(rowCheckKey(name)) || d.a.taskBusy(batchCheckUpstreamKey)
+		}).OnClick(func() {
 			name := d.current
 			c := ui.Current()
-			runCheckTask(d.a, c, []string{name})
+			runCheckTask(d.a, c, []string{name}, []string{rowCheckKey(name)})
 		})
-		btn(d.a, ic.Refresh, "更新 AUR 信息").Disabled(func() bool { return d.a.running.Get() }).OnClick(func() {
+		btn(d.a, ic.Refresh, "更新 AUR 信息").Disabled(func() bool {
+			name := d.current
+			return d.a.taskBusy(rowSyncKey(name)) || d.a.taskBusy(batchSyncAurKey)
+		}).OnClick(func() {
 			name := d.current
 			c := ui.Current()
-			d.a.startTask(c, "更新 AUR 信息…", func(ctx context.Context, report func(string, float64)) string {
-				defer d.a.withSyncStages(report)()
+			d.a.startParallelTask(c, []string{rowSyncKey(name)}, "更新 AUR 信息："+name+"…", func(ctx context.Context, report func(string, float64)) string {
+				ctx = withSyncStages(ctx, report)
 				res, err := d.a.syncSvc.UpdateAurInfo(ctx, []string{name})
 				if err != nil {
 					return "更新失败: " + err.Error()

@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"sync"
 
@@ -45,6 +46,11 @@ type app struct {
 	taskText *ui.Signal[string]
 	cancelMu sync.Mutex
 	cancelFn context.CancelFunc
+
+	// 多任务调度：普通任务保持独占，软件同步/检查任务可按 key 并行并用于按钮禁用。
+	taskSeq  int
+	tasks    map[int]*runningTask
+	busyKeys *ui.Set[string]
 
 	confirmOpen   *ui.Signal[bool]
 	confirmTitle  *ui.Signal[string]
@@ -101,6 +107,7 @@ func newApp(st *store.Store, dbPath string, cacheMgr *cache.Manager) *app {
 		tabs:    ui.NewSignalFunc([]string{"/"}, nil), tabIdx: ui.NewSignal(0),
 		sidebarCollapsed: ui.NewSignal(collapsed),
 		running:          ui.NewSignal(false), progress: ui.NewSignal(0.0), taskText: ui.NewSignal("就绪"),
+		tasks: map[int]*runningTask{}, busyKeys: ui.NewSet[string](),
 		confirmOpen: ui.NewSignal(false), confirmTitle: ui.NewSignal(""), confirmMsg: ui.NewSignal(""),
 		promptOpen: ui.NewSignal(false), promptTitle: ui.NewSignal(""), promptHint: ui.NewSignal(""),
 		promptValue: ui.NewSignal(""),
@@ -207,47 +214,130 @@ func (a *app) view() {
 
 // showText 打开长文本展示对话框（sudoers 命令、diff 等）。
 
-// startTask 在后台执行长任务，主线程只通过 c.Post 更新进度信号与 toast。
+// runningTask 表示一个正在运行的后台任务。
+type runningTask struct {
+	id       int
+	keys     []string
+	title    string
+	message  string
+	progress float64
+	cancel   context.CancelFunc
+	parallel bool
+}
+
+// startTask 在后台执行独占长任务，主线程只通过 c.Post 更新进度信号与 toast。
 func (a *app) startTask(c *ui.Context, title string, work func(ctx context.Context, report func(msg string, frac float64)) string) {
 	if a.running.Peek() {
 		c.Toast("已有任务在运行，请等待完成或取消")
 		return
 	}
+	a.launchTask(c, title, false, nil, work)
+}
+
+// startParallelTask 启动可按 key 追踪的并行任务（如软件包同步/检查）。
+// 同一 key 的任务在运行期间不可重复启动，不同 key 可同时运行。
+func (a *app) startParallelTask(c *ui.Context, keys []string, title string, work func(ctx context.Context, report func(msg string, frac float64)) string) {
+	if a.hasExclusiveTask() || (a.running.Peek() && len(a.tasks) == 0) {
+		c.Toast("已有任务在运行，请等待完成或取消")
+		return
+	}
+	for _, key := range keys {
+		if key != "" && a.busyKeys.PeekHas(key) {
+			c.Toast("该任务正在运行，请稍候")
+			return
+		}
+	}
+	a.launchTask(c, title, true, keys, work)
+}
+
+// hasExclusiveTask 报告是否有独占任务在运行。
+func (a *app) hasExclusiveTask() bool {
+	for _, t := range a.tasks {
+		if !t.parallel {
+			return true
+		}
+	}
+	return false
+}
+
+// taskBusy 报告指定 key 的并行任务是否正在运行（响应式读取，供按钮 Disabled 使用）。
+func (a *app) taskBusy(key string) bool {
+	return a.busyKeys.Has(key)
+}
+
+func (a *app) launchTask(c *ui.Context, title string, parallel bool, keys []string, work func(ctx context.Context, report func(msg string, frac float64)) string) {
 	ctx, cancel := context.WithCancel(context.Background())
-	a.cancelMu.Lock()
-	a.cancelFn = cancel
-	a.cancelMu.Unlock()
-	a.running.Set(true)
-	a.progress.Set(0)
-	a.taskText.Set(title)
+	a.taskSeq++
+	id := a.taskSeq
+	t := &runningTask{id: id, keys: keys, title: title, message: title, cancel: cancel, parallel: parallel}
+	a.tasks[id] = t
+	for _, key := range keys {
+		if key != "" {
+			a.busyKeys.Add(key)
+		}
+	}
+	a.refreshTaskSignals()
 	path := a.router.Path()
 	go func() {
 		defer cancel()
 		msg := work(ctx, func(m string, frac float64) {
 			c.Post(func() {
-				a.progress.Set(frac)
-				a.taskText.Set(m)
+				if cur, ok := a.tasks[id]; ok {
+					cur.message = m
+					cur.progress = frac
+					a.refreshTaskSignals()
+				}
 			})
 		})
 		c.Post(func() {
-			a.running.Set(false)
-			a.progress.Set(1)
-			a.taskText.Set(msg)
-			a.cancelMu.Lock()
-			a.cancelFn = nil
-			a.cancelMu.Unlock()
+			delete(a.tasks, id)
+			for _, key := range keys {
+				if key != "" {
+					a.busyKeys.Delete(key)
+				}
+			}
+			if len(a.tasks) == 0 {
+				a.running.Set(false)
+				a.progress.Set(1)
+				a.taskText.Set(msg)
+			} else {
+				a.refreshTaskSignals()
+			}
 			c.Toast(msg)
 			a.reloadRoute(path)
 		})
 	}()
 }
 
-// withSyncStages 将同步服务的阶段进度回调绑定到任务的 report，返回清理函数。
-func (a *app) withSyncStages(report func(msg string, frac float64)) func() {
-	a.syncSvc.OnStage = func(frac float64, msg string) {
-		report(msg, frac)
+// refreshTaskSignals 根据运行中的任务聚合状态栏进度与文案。
+func (a *app) refreshTaskSignals() {
+	if len(a.tasks) == 0 {
+		return
 	}
-	return func() { a.syncSvc.OnStage = nil }
+	sum := 0.0
+	latestID := 0
+	var latest *runningTask
+	for _, t := range a.tasks {
+		sum += t.progress
+		if t.id > latestID {
+			latestID = t.id
+			latest = t
+		}
+	}
+	a.running.Set(true)
+	a.progress.Set(sum / float64(len(a.tasks)))
+	if len(a.tasks) == 1 {
+		a.taskText.Set(latest.message)
+		return
+	}
+	a.taskText.Set(fmt.Sprintf("运行中 %d 个任务：%s", len(a.tasks), latest.message))
+}
+
+// withSyncStages 为同步任务上下文绑定阶段进度回调，多个并行任务互不影响。
+func withSyncStages(ctx context.Context, report func(msg string, frac float64)) context.Context {
+	return service.WithStage(ctx, func(frac float64, msg string) {
+		report(msg, frac)
+	})
 }
 
 // stopTask 取消正在运行的任务。
@@ -257,6 +347,9 @@ func (a *app) stopTask() {
 	a.cancelMu.Unlock()
 	if fn != nil {
 		fn()
+	}
+	for _, t := range a.tasks {
+		t.cancel()
 	}
 }
 

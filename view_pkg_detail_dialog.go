@@ -306,7 +306,15 @@ func detailToolBtn[I ui.SVGValue](icon I, label string, disabled func() bool, on
 
 // renderFooterToolbar 渲染弹窗底部居中工具栏（编辑 | 更新AUR · 检查上游 | 删除）。
 func (d *pkgDetailState) renderFooterToolbar() {
-	busy := func() bool { return d.a.running.Get() }
+	busySync := func() bool {
+		name := d.name.Peek()
+		return d.a.taskBusy(rowSyncKey(name)) || d.a.taskBusy(batchSyncAurKey)
+	}
+	busyCheck := func() bool {
+		name := d.name.Peek()
+		return d.a.taskBusy(rowCheckKey(name)) || d.a.taskBusy(batchCheckUpstreamKey)
+	}
+	busyRow := func() bool { return busySync() || busyCheck() }
 	ui.Divider()
 	ui.Row().Style(s.Of(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center),
 		s.Justify(s.End), s.Width(s.Fill), s.Padding(2, 0))).Children(func() {
@@ -315,11 +323,11 @@ func (d *pkgDetailState) renderFooterToolbar() {
 			d.a.pkgForm.openEdit(name, d.reload)
 		})
 		detailToolDivider()
-		detailToolBtn(ic.RefreshCcw, "更新 AUR 信息", busy, func() {
+		detailToolBtn(ic.RefreshCcw, "更新 AUR 信息", busySync, func() {
 			name := d.name.Peek()
 			c := ui.Current()
-			d.a.startTask(c, "更新 AUR 信息："+name+"…", func(ctx context.Context, report func(string, float64)) string {
-				defer d.a.withSyncStages(report)()
+			d.a.startParallelTask(c, []string{rowSyncKey(name)}, "更新 AUR 信息："+name+"…", func(ctx context.Context, report func(string, float64)) string {
+				ctx = withSyncStages(ctx, report)
 				res, err := d.a.syncSvc.UpdateAurInfo(ctx, []string{name})
 				if err != nil {
 					return "更新失败: " + err.Error()
@@ -327,11 +335,12 @@ func (d *pkgDetailState) renderFooterToolbar() {
 				return fmt.Sprintf("AUR 信息更新完成：成功 %d，失败 %d", res.Updated, res.Failed)
 			})
 		})
-		detailToolBtn(ic.Search, "检查上游更新", busy, func() {
-			runCheckTask(d.a, ui.Current(), []string{d.name.Peek()})
+		detailToolBtn(ic.Search, "检查上游更新", busyCheck, func() {
+			name := d.name.Peek()
+			runCheckTask(d.a, ui.Current(), []string{name}, []string{rowCheckKey(name)})
 		})
 		detailToolDivider()
-		detailToolBtn(ic.Delete, "删除", busy, func() {
+		detailToolBtn(ic.Delete, "删除", busyRow, func() {
 			name := d.name.Peek()
 			det := d.detail.Peek()
 			if det == nil {

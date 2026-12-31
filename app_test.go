@@ -2,9 +2,11 @@
 package main
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -467,5 +469,176 @@ func TestColumnsAutoWidthAndDetailDialog(t *testing.T) {
 	}
 	if w := tt.OwnedWrites(); len(w) != 0 {
 		t.Fatalf("存在响应式写入违规: %v", w)
+	}
+}
+
+// TestPackagesFilterLabelsPanelAndClear 校验三个筛选下拉的明确“全部”文案、
+// 筛选按钮弹出快速筛选面板，以及筛选后出现清除筛选图标并可一键清除。
+func TestPackagesFilterLabelsPanelAndClear(t *testing.T) {
+	a, _ := newTestApp(t)
+	tt := ui.NewTester(a.view, 1400, 950)
+	tt.Frame()
+	a.router.Push("/packages")
+	tt.Frame()
+	for _, want := range []string{"全部软件", "全部类型", "全部检查器"} {
+		if !tt.HasText(want) {
+			t.Fatalf("筛选下拉缺少明确文案 %q: %v", want, tt.Texts())
+		}
+	}
+	if tt.HasText("清除筛选条件") {
+		t.Fatalf("未筛选时不应显示清除筛选按钮: %v", tt.Texts())
+	}
+	if err := tt.Click("筛选"); err != nil {
+		t.Fatalf("点击筛选按钮失败: %v", err)
+	}
+	tt.Frame()
+	if !a.pkgP.filterOpen.Peek() {
+		t.Fatalf("点击筛选按钮后筛选面板未打开")
+	}
+	for _, want := range []string{"筛选条件", "快速筛选（满足任一条件）", "上游URL为空", "AUR更新失败"} {
+		if !tt.HasText(want) {
+			t.Fatalf("筛选面板缺少 %q: %v", want, tt.Texts())
+		}
+	}
+	if err := tt.Click("上游URL为空"); err != nil {
+		t.Fatalf("点击快速筛选条件失败: %v", err)
+	}
+	tt.Frame()
+	if got := a.pkgP.filtered(); len(got) != 1 || got[0].Pkgname != "alpha" {
+		t.Fatalf("上游URL为空筛选结果应仅为 alpha，实际: %+v", got)
+	}
+	if a.pkgP.activeFilterCount() != 1 {
+		t.Fatalf("应计 1 个激活筛选条件，实际 %d", a.pkgP.activeFilterCount())
+	}
+	if !tt.HasText("清除筛选条件") {
+		t.Fatalf("筛选后应显示清除筛选条件图标: %v", tt.Texts())
+	}
+	if err := tt.Click("清除筛选条件"); err != nil {
+		t.Fatalf("点击清除筛选条件失败: %v", err)
+	}
+	tt.Frame()
+	if got := a.pkgP.filtered(); len(got) != 2 || a.pkgP.activeFilterCount() != 0 {
+		t.Fatalf("清除筛选后应恢复 2 条且无激活条件，实际 %d 条", len(got))
+	}
+	if tt.HasText("清除筛选条件") {
+		t.Fatalf("清除筛选后应隐藏清除筛选按钮: %v", tt.Texts())
+	}
+	if w := tt.OwnedWrites(); len(w) != 0 {
+		t.Fatalf("存在响应式写入违规: %v", w)
+	}
+}
+
+func countAccess(t *testing.T, tt *ui.Tester, name string) (disabled, total int) {
+	t.Helper()
+	for _, info := range tt.AccessAll() {
+		if info.Name == name {
+			total++
+			if info.Disabled {
+				disabled++
+			}
+		}
+	}
+	return
+}
+
+// TestPackageRowBusyKeysDisableButtons 校验行级忙碌键仅禁用对应包对应按钮，
+// 批量任务键才禁用全部相关行按钮。
+func TestPackageRowBusyKeysDisableButtons(t *testing.T) {
+	a, _ := newTestApp(t)
+	tt := ui.NewTester(a.view, 1400, 950)
+	tt.Frame()
+	a.router.Push("/packages")
+	tt.Frame()
+
+	a.busyKeys.Add(rowCheckKey("alpha"))
+	tt.Frame()
+	if d, n := countAccess(t, tt, "更新上游信息"); n != 3 || d != 1 {
+		t.Fatalf("单行检查运行时应仅禁用该行按钮，实际 %d/%d 禁用", d, n)
+	}
+	if d, n := countAccess(t, tt, "从AUR同步"); d != 0 || n != 2 {
+		t.Fatalf("单个行检查不应禁用 AUR 同步行按钮: %d/%d", d, n)
+	}
+	a.busyKeys.Add(batchCheckUpstreamKey)
+	tt.Frame()
+	if d, n := countAccess(t, tt, "更新上游信息"); n != 3 || d != 3 {
+		t.Fatalf("批量检查运行时应禁用全部相关按钮，实际 %d/%d 禁用", d, n)
+	}
+	a.busyKeys.Delete(batchCheckUpstreamKey)
+	a.busyKeys.Delete(rowCheckKey("alpha"))
+	a.busyKeys.Add(batchSyncAurKey)
+	tt.Frame()
+	if d, n := countAccess(t, tt, "从AUR同步"); n != 2 || d != 2 {
+		t.Fatalf("批量同步运行时应禁用全部行同步按钮，实际 %d/%d 禁用", d, n)
+	}
+}
+
+// TestParallelTasksRunConcurrently 校验不同 key 的同步/检查任务可并行运行，
+// 运行中忙碌键生效，完成后清理状态。
+func TestParallelTasksRunConcurrently(t *testing.T) {
+	a, _ := newTestApp(t)
+	started := make(chan string, 2)
+	release := make(chan struct{})
+	tt := ui.NewTester(func() {
+		ui.Column().Style(sRow).Children(func() {
+			ui.Button("Start A").Label("Start A").OnClick(func() {
+				a.startParallelTask(ui.Current(), []string{"k1"}, "task A", func(ctx context.Context, report func(string, float64)) string {
+					started <- "A"
+					report("A working", 0.5)
+					<-release
+					return "A done"
+				})
+			})
+			ui.Button("Start B").Label("Start B").OnClick(func() {
+				a.startParallelTask(ui.Current(), []string{"k2"}, "task B", func(ctx context.Context, report func(string, float64)) string {
+					started <- "B"
+					report("B working", 0.5)
+					<-release
+					return "B done"
+				})
+			})
+			ui.Text(a.taskText)
+		})
+	}, 500, 200)
+	tt.Frame()
+	if err := tt.Click("Start A"); err != nil {
+		t.Fatalf("启动任务 A 失败: %v", err)
+	}
+	select {
+	case got := <-started:
+		if got != "A" {
+			t.Fatalf("期望先启动 A，实际 %s", got)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("任务 A 未启动")
+	}
+	if err := tt.Click("Start B"); err != nil {
+		t.Fatalf("启动任务 B 失败: %v", err)
+	}
+	select {
+	case got := <-started:
+		if got != "B" {
+			t.Fatalf("期望并行启动 B，实际 %s", got)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("任务 B 未能在任务 A 运行时并行启动")
+	}
+	tt.Frame()
+	if !a.running.Peek() || !a.busyKeys.PeekHas("k1") || !a.busyKeys.PeekHas("k2") {
+		t.Fatalf("并行任务状态异常: running=%v keys=%v", a.running.Peek(), a.busyKeys.PeekKeys())
+	}
+	if !tt.HasText("运行中 2 个任务") {
+		t.Fatalf("状态栏应显示并行任务数: %v", tt.Texts())
+	}
+	close(release)
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		tt.Frame()
+		if !a.running.Peek() && a.busyKeys.PeekLen() == 0 {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if a.running.Peek() || a.busyKeys.PeekLen() != 0 || len(a.tasks) != 0 {
+		t.Fatalf("任务完成后状态未清理: running=%v keys=%v", a.running.Peek(), a.busyKeys.PeekKeys())
 	}
 }

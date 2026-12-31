@@ -13,31 +13,80 @@ import (
 	"github.com/zxp19821005/My-AUR-Helper/internal/version"
 )
 
-var pkgStatusOptions = []string{"全部", "需更新", "最新"}
+const filterAll = "全部"
+
+var pkgStatusOptions = []string{filterAll, "需更新", "最新"}
+
+// 快速筛选条件（来自原项目 FilterBar，满足任一条件即命中）。
+type quickFilterOption struct {
+	key   string
+	label string
+	desc  string
+}
+
+const (
+	qfUpstreamURLEmpty     = "upstream_url_empty"
+	qfAurUpdateFailed      = "aur_update_failed"
+	qfUpstreamUpdateFailed = "upstream_update_failed"
+	qfUpstreamURLAbnormal  = "upstream_url_abnormal"
+	qfLicenseMissing       = "license_missing"
+)
+
+var quickFilterOptions = []quickFilterOption{
+	{qfUpstreamURLEmpty, "上游URL为空", "未配置上游仓库地址"},
+	{qfAurUpdateFailed, "AUR更新失败", "未获取到AUR版本信息"},
+	{qfUpstreamUpdateFailed, "上游更新失败", "未获取到上游版本信息"},
+	{qfUpstreamURLAbnormal, "上游地址异常", "上游URL验证不通过"},
+	{qfLicenseMissing, "License缺失", "未获取到上游License信息"},
+}
+
+// 下拉框为各筛选项赋予明确的“全部”文案，避免三个下拉都显示“全部”。
+func pkgStatusFilterName(v string) string {
+	if v == filterAll {
+		return "全部软件"
+	}
+	return v
+}
+
+func pkgTypeFilterName(v string) string {
+	if v == filterAll {
+		return "全部类型"
+	}
+	return v
+}
+
+func pkgCheckerFilterName(v string) string {
+	if v == filterAll {
+		return "全部检查器"
+	}
+	return v
+}
 
 // packagesPage 持有软件列表页状态。
 type packagesPage struct {
-	a        *app
-	items    *ui.Signal[[]model.SoftwareListEntry]
-	query    *ui.Signal[string]
-	statusF  *ui.Signal[string]
-	typeF    *ui.Signal[string]
-	checkerF *ui.Signal[string]
-	page     *ui.Signal[int]
-	chosen   *ui.Set[string]
-	pageSize *ui.Signal[int]
-	tableH   *ui.Signal[float64]
-	order    *ui.Signal[ui.SortOrder]
-	errMsg   *ui.Signal[string]
+	a          *app
+	items      *ui.Signal[[]model.SoftwareListEntry]
+	query      *ui.Signal[string]
+	statusF    *ui.Signal[string]
+	typeF      *ui.Signal[string]
+	checkerF   *ui.Signal[string]
+	page       *ui.Signal[int]
+	chosen     *ui.Set[string]
+	pageSize   *ui.Signal[int]
+	tableH     *ui.Signal[float64]
+	order      *ui.Signal[ui.SortOrder]
+	errMsg     *ui.Signal[string]
+	filterOpen *ui.Signal[bool]
+	quickF     *ui.Set[string]
 }
 
 func newPackagesPage(a *app) *packagesPage {
 	return &packagesPage{
 		a: a, items: newSliceSignal[model.SoftwareListEntry](),
-		query: ui.NewSignal(""), statusF: ui.NewSignal("全部"), typeF: ui.NewSignal("全部"),
-		checkerF: ui.NewSignal("全部"), page: ui.NewSignal(0), chosen: ui.NewSet[string](),
+		query: ui.NewSignal(""), statusF: ui.NewSignal(filterAll), typeF: ui.NewSignal(filterAll),
+		checkerF: ui.NewSignal(filterAll), page: ui.NewSignal(0), chosen: ui.NewSet[string](),
 		pageSize: ui.NewSignal(50), tableH: ui.NewSignal(0.0), order: ui.NewSignal(ui.SortOrder{Column: "pkgname"}),
-		errMsg: ui.NewSignal(""),
+		errMsg: ui.NewSignal(""), filterOpen: ui.NewSignal(false), quickF: ui.NewSet[string](),
 	}
 }
 
@@ -57,7 +106,7 @@ func (p *packagesPage) reload() {
 }
 
 func typeFilterOptions() []string {
-	out := []string{"全部"}
+	out := []string{filterAll}
 	for _, o := range pkgTypeOptions {
 		out = append(out, o.label)
 	}
@@ -65,12 +114,60 @@ func typeFilterOptions() []string {
 }
 
 func checkerFilterOptions() []string {
-	return append([]string{"全部"}, checkerLabels()...)
+	return append([]string{filterAll}, checkerLabels()...)
+}
+
+// activeFilterCount 返回当前生效的筛选条件数量（三个条件下拉 + 快速筛选）。
+func (p *packagesPage) activeFilterCount() int {
+	n := p.quickF.Len()
+	if p.statusF.Get() != filterAll {
+		n++
+	}
+	if p.typeF.Get() != filterAll {
+		n++
+	}
+	if p.checkerF.Get() != filterAll {
+		n++
+	}
+	return n
+}
+
+// clearFilters 清空全部筛选条件并回到第一页。
+func (p *packagesPage) clearFilters() {
+	p.statusF.Set(filterAll)
+	p.typeF.Set(filterAll)
+	p.checkerF.Set(filterAll)
+	p.quickF.Clear()
+	p.page.Set(0)
+}
+
+// matchesQuickFilter 判断条目是否命中当前激活的快速筛选（OR 逻辑，无激活条件时通过）。
+func (p *packagesPage) matchesQuickFilter(it model.SoftwareListEntry) bool {
+	if p.quickF.PeekLen() == 0 {
+		return true
+	}
+	if p.quickF.PeekHas(qfUpstreamURLEmpty) && (it.UpstreamURL == nil || strings.TrimSpace(*it.UpstreamURL) == "") {
+		return true
+	}
+	if p.quickF.PeekHas(qfAurUpdateFailed) && (it.AurVersion == nil || strings.TrimSpace(*it.AurVersion) == "") {
+		return true
+	}
+	if p.quickF.PeekHas(qfUpstreamUpdateFailed) && (it.UpstreamVersion == nil || strings.TrimSpace(*it.UpstreamVersion) == "") {
+		return true
+	}
+	if p.quickF.PeekHas(qfUpstreamURLAbnormal) && it.UpstreamURLStatus != nil && *it.UpstreamURLStatus != model.URLStatusOK {
+		return true
+	}
+	if p.quickF.PeekHas(qfLicenseMissing) && (it.UpstreamLicenseID == nil || strings.TrimSpace(*it.UpstreamLicenseID) == "") {
+		return true
+	}
+	return false
 }
 
 // filtered 应用搜索与状态/类型/检查器筛选，并按当前排序规则排序。
 func (p *packagesPage) filtered() []model.SoftwareListEntry {
 	all := p.items.Get()
+	_ = p.quickF.Len()
 	q := strings.ToLower(strings.TrimSpace(p.query.Get()))
 	stF, tyF, ckF := p.statusF.Get(), p.typeF.Get(), p.checkerF.Get()
 	out := make([]model.SoftwareListEntry, 0, len(all))
@@ -81,10 +178,13 @@ func (p *packagesPage) filtered() []model.SoftwareListEntry {
 		if stF == "最新" && it.IsOutdated {
 			continue
 		}
-		if tyF != "全部" && packageTypeLabel(it.PackageTypeID) != tyF {
+		if tyF != filterAll && packageTypeLabel(it.PackageTypeID) != tyF {
 			continue
 		}
-		if ckF != "全部" && checkerTypeLabel(it.CheckerTypeID) != ckF {
+		if ckF != filterAll && checkerTypeLabel(it.CheckerTypeID) != ckF {
+			continue
+		}
+		if !p.matchesQuickFilter(it) {
 			continue
 		}
 		if q != "" && !strings.Contains(strings.ToLower(it.Pkgname), q) {
