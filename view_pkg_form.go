@@ -165,8 +165,8 @@ func (f *pkgFormState) render() {
 			ui.Text(f.errMsg).Style(sDanger)
 		})
 		ui.Row().Style(sRowEnd).Children(func() {
-			ui.Button("取消").OnClick(func() { f.open.Set(false) })
-			ui.PrimaryButton("保存").OnClick(func() {
+			btn(f.a, ic.Clear, "取消").OnClick(func() { f.open.Set(false) })
+			primaryBtn(f.a, ic.Save, "保存").OnClick(func() {
 				f.save()
 			})
 		})

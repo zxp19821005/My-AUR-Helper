@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/zxp19821005/My-AUR-Helper/internal/cache"
@@ -30,9 +31,10 @@ type app struct {
 	syncSvc *service.SyncService
 	chk     *service.CheckService
 
-	router *ui.Router
-	page   *ui.Signal[string]
-	dark   *ui.Signal[bool]
+	router  *ui.Router
+	page    *ui.Signal[string]
+	dark    *ui.Signal[bool]
+	btnMode *ui.Signal[string]
 
 	running  *ui.Signal[bool]
 	progress *ui.Signal[float64]
@@ -71,6 +73,10 @@ type app struct {
 
 // newApp 组装服务与页面状态；缓存管理器可为 nil（测试时禁用缓存）。
 func newApp(st *store.Store, dbPath string, cacheMgr *cache.Manager) *app {
+	btnMode := buttonModeBoth
+	if st != nil {
+		btnMode = loadButtonMode(st)
+	}
 	a := &app{
 		dbPath: dbPath, st: st, cacheMgr: cacheMgr,
 		sw: service.NewSoftwareService(st), dash: &service.DashboardService{Store: st},
@@ -81,6 +87,7 @@ func newApp(st *store.Store, dbPath string, cacheMgr *cache.Manager) *app {
 		upd: service.NewSoftwareUpdateService(st), syncSvc: service.NewSyncService(st),
 		chk:  service.NewCheckService(st),
 		page: ui.NewSignal("/"), dark: ui.NewSignal(true),
+		btnMode: ui.NewSignal(btnMode),
 		running: ui.NewSignal(false), progress: ui.NewSignal(0.0), taskText: ui.NewSignal("就绪"),
 		confirmOpen: ui.NewSignal(false), confirmTitle: ui.NewSignal(""), confirmMsg: ui.NewSignal(""),
 		promptOpen: ui.NewSignal(false), promptTitle: ui.NewSignal(""), promptHint: ui.NewSignal(""),
@@ -107,8 +114,21 @@ func newApp(st *store.Store, dbPath string, cacheMgr *cache.Manager) *app {
 
 // view 是主窗口视图函数（只执行一次）。
 func (a *app) view() {
+	ui.Current().SetTheme(themeFor(a.dark.Peek()))
 	ui.Row().Style(sRoot).Children(func() {
-		a.sidebar()
+		ui.Column().Style(sSidebarCol).Children(func() {
+			ui.Row().Style(sBrand).Children(func() {
+				ui.Column().Style(s.Of(s.Width(32), s.Height(32), s.Align(s.Center), s.Justify(s.Center),
+					s.Background(s.Palette.Accent), s.Radius(8))).Children(func() {
+					ui.Icon(ic.Packages).Style(s.Of(s.Width(18), s.Height(18), s.TextColor(s.Palette.AccentText)))
+				})
+				ui.Column().Style(s.Of(s.Gap(0))).Children(func() {
+					ui.Text("My-AUR-Helper").Style(s.Of(s.FontSize(15), s.FontWeight(s.Bold)))
+					ui.Text("Arch AUR 管理助手").Style(sMuted)
+				})
+			})
+			a.sidebar()
+		})
 		a.syncPageSignal()
 		ui.Column().Style(sPage).Children(func() {
 			a.router.View(func(r *ui.Route) {

@@ -107,7 +107,7 @@ func (p *updatesPage) render() {
 		_ = p.items.Get()
 		_ = p.chosen.Len()
 		ui.Column().Style(sPage).Children(func() {
-			pageHeader("软件更新", "对 is_outdated=1 的软件包预览 diff 并写回本地 PKGBUILD（不改数据库）", nil)
+			pageHeader(ic.Updates, "软件更新", "对 is_outdated=1 的软件包预览 diff 并写回本地 PKGBUILD（不改数据库）", nil)
 			p.renderToolbar()
 			ui.Show(func() bool { return p.errMsg.Get() != "" }, func() {
 				ui.Text(p.errMsg).Style(sDanger)
@@ -121,7 +121,7 @@ func (p *updatesPage) render() {
 
 func (p *updatesPage) renderToolbar() {
 	ui.Row().Style(sRowFill).Children(func() {
-		ui.Button("预览 diff").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
+		btn(p.a, ic.UpdatePreview, "预览 diff").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
 			names := p.targets()
 			if len(names) == 0 {
 				ui.Current().Toast("没有可预览的软件包")
@@ -131,7 +131,7 @@ func (p *updatesPage) renderToolbar() {
 			p.previews.Set(previews)
 			p.previewOpen.Set(true)
 		})
-		ui.PrimaryButton("应用写回").Disabled(func() bool { return p.a.running.Get() || len(p.targets()) == 0 }).OnClick(func() {
+		primaryBtn(p.a, ic.UpdateApply, "应用写回").Disabled(func() bool { return p.a.running.Get() || len(p.targets()) == 0 }).OnClick(func() {
 			names := p.targets()
 			if len(names) == 0 {
 				ui.Current().Toast("没有可应用的软件包")
@@ -158,8 +158,8 @@ func (p *updatesPage) renderToolbar() {
 				})
 			})
 		})
-		ui.Button("清空选择").OnClick(func() { p.chosen.Clear() })
-		ui.Button("刷新").OnClick(p.reload)
+		btn(p.a, ic.Clear, "清空选择").OnClick(func() { p.chosen.Clear() })
+		btn(p.a, ic.Refresh, "刷新").OnClick(p.reload)
 		ui.Select(p.statusF, updateStatusOptions).Label("状态筛选").Style(s.Of(s.Width(150)))
 		ui.Spacer()
 		ui.SearchField(p.query).Placeholder("搜索包名").Label("搜索更新").
@@ -218,7 +218,7 @@ func (p *updatesPage) renderTable() {
 
 func (p *updatesPage) renderFooter() {
 	ui.Row().Style(sRowFill).Children(func() {
-		ui.Button("上一页").Disabled(func() bool { return p.page.Get() <= 0 }).OnClick(func() {
+		btn(p.a, ic.PagePrev, "上一页").Disabled(func() bool { return p.page.Get() <= 0 }).OnClick(func() {
 			p.page.Update(func(v int) int {
 				if v > 0 {
 					return v - 1
@@ -229,7 +229,7 @@ func (p *updatesPage) renderFooter() {
 		ui.Text(func() string {
 			return fmt.Sprintf("第 %d / %d 页", p.page.Get()+1, pageTotal(len(p.filtered()), p.pageSize.Get()))
 		})
-		ui.Button("下一页").Disabled(func() bool {
+		btn(p.a, ic.PageNext, "下一页").Disabled(func() bool {
 			return p.page.Get()+1 >= pageTotal(len(p.filtered()), p.pageSize.Get())
 		}).OnClick(func() { p.page.Update(func(v int) int { return v + 1 }) })
 		ui.Text(func() string {
@@ -259,7 +259,7 @@ func (p *updatesPage) renderPreviewDialog() {
 			}
 		})
 		ui.Row().Style(sRowEnd).Children(func() {
-			ui.PrimaryButton("关闭").OnClick(func() { p.previewOpen.Set(false) })
+			primaryBtn(p.a, ic.Clear, "关闭").OnClick(func() { p.previewOpen.Set(false) })
 		})
 	})
 }

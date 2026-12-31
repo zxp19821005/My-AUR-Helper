@@ -13,6 +13,7 @@ import (
 
 var settingCategories = []struct{ key, label string }{
 	{"general", "常规"},
+	{"display", "显示设置"},
 	{"list", "列表分页"},
 	{"aur", "AUR"},
 	{"checker", "检查器"},
@@ -66,6 +67,14 @@ func (p *settingsPage) reload() {
 			draft.Set(it.Value)
 		}
 	}
+	// 显示设置项可能尚未写入数据库，以当前按钮显示模式作为初始值。
+	if _, ok := saved[buttonModeSettingKey]; !ok {
+		saved[buttonModeSettingKey] = p.a.btnMode.Peek()
+	}
+	if _, ok := p.drafts[buttonModeSettingKey]; !ok {
+		p.drafts[buttonModeSettingKey] = ui.NewSignal("")
+	}
+	p.drafts[buttonModeSettingKey].Set(saved[buttonModeSettingKey])
 	p.saved = saved
 	p.items.Set(items)
 }
@@ -81,7 +90,7 @@ func (p *settingsPage) draft(key string) *ui.Signal[string] {
 
 func (p *settingsPage) render() {
 	ui.Column().Style(sPage).Children(func() {
-		pageHeader("设置", "修改后点击各分类底部的「保存」，日志与缓存设置保存后立即生效", nil)
+		pageHeader(ic.Settings, "设置", "修改后点击各分类底部的「保存」，日志与缓存设置保存后立即生效", nil)
 		ui.Show(func() bool { return p.msg.Get() != "" }, func() {
 			ui.Text(p.msg).Style(sMuted)
 		})
@@ -113,98 +122,38 @@ func (p *settingsPage) categoryItems(cat string) []model.Setting {
 func (p *settingsPage) renderCategory(cat string) {
 	ui.Column().Style(s.Of(s.Grow(1), s.Height(0), s.Gap(10))).Children(func() {
 		ui.ScrollView().Style(s.Of(s.Grow(1), s.Height(0), s.Width(s.Fill))).Children(func() {
-			ui.Form(func() {
-				for _, st := range p.categoryItems(cat) {
-					setting := st
-					if isTokenKey(setting.Key) {
-						p.renderTokenField(setting)
-						continue
+			if cat == "display" {
+				p.renderDisplaySettings()
+			} else {
+				ui.Form(func() {
+					for _, st := range p.categoryItems(cat) {
+						setting := st
+						if isTokenKey(setting.Key) {
+							p.renderTokenField(setting)
+							continue
+						}
+						ui.Field(settingLabel(setting), func() {
+							ui.TextInput(p.draft(setting.Key)).Style(s.Of(s.Width(420)))
+						}).Description(setting.Key)
 					}
-					ui.Field(settingLabel(setting), func() {
-						ui.TextInput(p.draft(setting.Key)).Style(s.Of(s.Width(420)))
-					}).Description(setting.Key)
-				}
-			})
+				})
+			}
 			if cat == "memory_cache" {
 				p.renderMemoryCache()
 			}
 		})
 		ui.Row().Style(sRow).Children(func() {
-			ui.PrimaryButton("保存").OnClick(func() { p.saveCategory(cat) })
-			ui.Button("重置").OnClick(func() { p.resetCategory(cat) })
-		})
-	})
-}
-
-// settingLabel 返回字段显示名（优先使用库内描述）。
-func settingLabel(st model.Setting) string {
-	if st.Description != nil && strings.TrimSpace(*st.Description) != "" {
-		return *st.Description
-	}
-	return st.Key
-}
-
-func (p *settingsPage) renderTokenField(st model.Setting) {
-	ui.Field(settingLabel(st), func() {
-		ui.Column().Style(s.Of(s.Gap(4))).Children(func() {
-			ui.Text(func() string {
-				status := "未配置"
-				for _, it := range p.items.Get() {
-					if it.Key == st.Key && strings.TrimSpace(it.Value) != "" {
-						status = "已配置"
-					}
-				}
-				return "状态: " + status + "（" + st.Key + "）"
-			}).Style(sMuted)
-			ui.Row().Style(sRow).Children(func() {
-				ui.TextInput(p.draft(st.Key)).Password(true).Style(s.Of(s.Width(360)))
-				ui.Button("清除令牌").OnClick(func() {
-					if err := p.a.setSvc.SetSetting(st.Key, ""); err != nil {
-						p.msg.Set("清除失败: " + err.Error())
-						return
-					}
-					p.reload()
-					p.msg.Set(st.Key + " 已清除")
-				})
-			})
-		})
-	}).Description(st.Key)
-}
-
-func (p *settingsPage) renderMemoryCache() {
-	if p.a.cacheMgr == nil {
-		ui.Text("内存缓存未启用（无管理器）").Style(sMuted)
-		return
-	}
-	stats := p.a.mem.Stats()
-	ui.Column().Style(sCard).Children(func() {
-		ui.Text("内存缓存状态").Style(sSubTitle)
-		ui.Text(fmt.Sprintf("启用: %v · 条目上限: %d · TTL: %d 秒 · 写盘周期: %d 秒",
-			stats.Enabled, stats.MaxEntries, stats.TTLSecs, stats.WriteIntervalSecs)).Style(sMuted)
-		ui.Text(fmt.Sprintf("缓存目录: %s · 当前条目: %d", stats.CacheDir, stats.TotalEntries)).Style(sMuted)
-		ui.Row().Style(sRow).Children(func() {
-			ui.Button("立即写盘").OnClick(func() {
-				n, err := p.a.mem.Flush()
-				if err != nil {
-					p.msg.Set("写盘失败: " + err.Error())
-					return
-				}
-				p.msg.Set(fmt.Sprintf("已写盘 %d 个域", n))
-			})
-			ui.Button("清空缓存").OnClick(func() {
-				p.a.confirm("清空内存缓存", "确定清空全部内存缓存域？", func() {
-					if err := p.a.mem.Clear(); err != nil {
-						p.msg.Set("清空失败: " + err.Error())
-						return
-					}
-					p.msg.Set("内存缓存已清空")
-				})
-			})
+			primaryBtn(p.a, ic.Save, "保存").OnClick(func() { p.saveCategory(cat) })
+			btn(p.a, ic.Reset, "重置").OnClick(func() { p.resetCategory(cat) })
 		})
 	})
 }
 
 func (p *settingsPage) saveCategory(cat string) {
+	if cat == "display" {
+		p.saveDisplaySettings()
+		return
+	}
 	items := p.categoryItems(cat)
 	changed := 0
 	for _, st := range items {
@@ -260,7 +209,25 @@ func (p *settingsPage) applyLogSettings(items []model.Setting) {
 	}
 }
 
+func (p *settingsPage) saveDisplaySettings() {
+	val := normalizeButtonMode(p.draft(buttonModeSettingKey).Peek())
+	err := p.a.setSvc.SetSettingWithMeta(buttonModeSettingKey, val,
+		"按钮显示方式（icon=仅图标 / text=仅文字 / both=图标和文字）", "display")
+	if err != nil {
+		p.msg.Set("保存按钮显示方式失败: " + err.Error())
+		return
+	}
+	p.a.btnMode.Set(val)
+	p.reload()
+	p.msg.Set("按钮显示方式已保存：" + buttonModeName(val))
+}
+
 func (p *settingsPage) resetCategory(cat string) {
+	if cat == "display" {
+		p.draft(buttonModeSettingKey).Set(p.saved[buttonModeSettingKey])
+		p.msg.Set("已重置为上次保存的值")
+		return
+	}
 	for _, st := range p.categoryItems(cat) {
 		if isTokenKey(st.Key) {
 			p.draft(st.Key).Set("")

@@ -96,7 +96,7 @@ func (p *licensePage) render() {
 	ui.Dynamic(func() {
 		_ = p.items.Get()
 		ui.Column().Style(sPage).Children(func() {
-			pageHeader("许可证管理", "enum_licenses：SPDX 标识与全称", nil)
+			pageHeader(ic.Licenses, "许可证管理", "enum_licenses：SPDX 标识与全称", nil)
 			p.renderToolbar()
 			ui.Show(func() bool { return p.errMsg.Get() != "" }, func() {
 				ui.Text(p.errMsg).Style(sDanger)
@@ -110,11 +110,11 @@ func (p *licensePage) render() {
 
 func (p *licensePage) renderToolbar() {
 	ui.Row().Style(sRowFill).Children(func() {
-		ui.PrimaryButton("新增").OnClick(func() { p.openEdit(nil) })
-		ui.Button("编辑所选").Disabled(func() bool { return p.selected.Get() == 0 }).OnClick(func() {
+		primaryBtn(p.a, ic.Add, "新增").OnClick(func() { p.openEdit(nil) })
+		btn(p.a, ic.Edit, "编辑所选").Disabled(func() bool { return p.selected.Get() == 0 }).OnClick(func() {
 			p.openEdit(p.findByID(p.selected.Peek()))
 		})
-		ui.Button("删除所选").Disabled(func() bool { return p.selected.Get() == 0 }).OnClick(func() {
+		btn(p.a, ic.Delete, "删除所选").Disabled(func() bool { return p.selected.Get() == 0 }).OnClick(func() {
 			lic := p.findByID(p.selected.Peek())
 			if lic == nil {
 				return
@@ -128,7 +128,7 @@ func (p *licensePage) renderToolbar() {
 				p.reload()
 			})
 		})
-		ui.Button("同步 SPDX").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
+		btn(p.a, ic.RefreshCcw, "同步 SPDX").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
 			c := ui.Current()
 			p.a.startTask(c, "从 SPDX 同步许可证列表…", func(ctx context.Context, report func(string, float64)) string {
 				report("下载 SPDX licenses.json…", 0.3)
@@ -139,7 +139,7 @@ func (p *licensePage) renderToolbar() {
 				return fmt.Sprintf("SPDX 同步完成，共 %d 条许可证", n)
 			})
 		})
-		ui.Button("刷新").OnClick(p.reload)
+		btn(p.a, ic.Refresh, "刷新").OnClick(p.reload)
 		ui.Spacer()
 		ui.SearchField(p.query).Placeholder("搜索 SPDX / 全称").Label("搜索许可证").
 			Style(s.Of(s.Width(240))).OnChange(func() { p.page.Set(0) })
@@ -168,7 +168,7 @@ func (p *licensePage) renderTable() {
 
 func (p *licensePage) renderFooter() {
 	ui.Row().Style(sRowFill).Children(func() {
-		ui.Button("上一页").Disabled(func() bool { return p.page.Get() <= 0 }).OnClick(func() {
+		btn(p.a, ic.PagePrev, "上一页").Disabled(func() bool { return p.page.Get() <= 0 }).OnClick(func() {
 			p.page.Update(func(v int) int {
 				if v > 0 {
 					return v - 1
@@ -179,7 +179,7 @@ func (p *licensePage) renderFooter() {
 		ui.Text(func() string {
 			return fmt.Sprintf("第 %d / %d 页", p.page.Get()+1, pageTotal(len(p.filtered()), p.pageSize.Get()))
 		})
-		ui.Button("下一页").Disabled(func() bool {
+		btn(p.a, ic.PageNext, "下一页").Disabled(func() bool {
 			return p.page.Get()+1 >= pageTotal(len(p.filtered()), p.pageSize.Get())
 		}).OnClick(func() { p.page.Update(func(v int) int { return v + 1 }) })
 		ui.Text(fmt.Sprintf("共 %d 条 · 本页 %d 行 / 每页 %d 行",
@@ -204,8 +204,8 @@ func (p *licensePage) renderEditDialog() {
 			ui.Text(p.editErr).Style(sDanger)
 		})
 		ui.Row().Style(sRowEnd).Children(func() {
-			ui.Button("取消").OnClick(func() { p.editOpen.Set(false) })
-			ui.PrimaryButton("保存").OnClick(func() {
+			btn(p.a, ic.Clear, "取消").OnClick(func() { p.editOpen.Set(false) })
+			primaryBtn(p.a, ic.Save, "保存").OnClick(func() {
 				spdx := strings.TrimSpace(p.editSPDX.Peek())
 				full := strings.TrimSpace(p.editFull.Peek())
 				if spdx == "" || full == "" {

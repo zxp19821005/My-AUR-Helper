@@ -28,7 +28,7 @@ func DefaultLogDir() string {
 		home, _ := os.UserHomeDir()
 		base = filepath.Join(home, ".config")
 	}
-	return filepath.Join(base, "com.zxp19821005.aur-helper", "logs")
+	return filepath.Join(base, "my_aur_helper", "logs")
 }
 
 // ExpandTilde 将路径前缀 ~ 展开为用户主目录。

@@ -71,3 +71,12 @@ func (s *Store) SetSetting(key, value string) error {
 	)
 	return dbErr(err)
 }
+
+// SetSettingWithMeta 设置配置值；键不存在时以给定描述与分类新建，已存在时仅更新 value。
+func (s *Store) SetSettingWithMeta(key, value, description, category string) error {
+	_, err := s.db.Exec(
+		"INSERT INTO settings (key, value, description, category) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+		key, value, description, category,
+	)
+	return dbErr(err)
+}

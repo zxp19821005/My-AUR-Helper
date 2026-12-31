@@ -33,24 +33,33 @@ var (
 	sTextScroll = s.Of(s.Width(s.Fill), s.MaxHeight(380), s.Padding(8), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(6))
 	sMono       = s.Of(s.FontSize(12))
 	sScrollPage = s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Gap(10))
+	sStatusBar  = s.Of(s.Direction(s.Horizontal), s.Gap(10), s.Align(s.Center), s.Width(s.Fill),
+		s.Padding(10, 12), s.Background(s.Palette.Surface), s.BorderWidth(1),
+		s.BorderColor(s.Palette.Border), s.Radius(10))
+	sSidebarCol = s.Of(s.Width(204), s.Height(s.Fill), s.Direction(s.Vertical), s.Gap(4),
+		s.Padding(10, 8), s.Background(s.Palette.Surface), s.BorderWidth(1),
+		s.BorderColor(s.Palette.Border))
+	sBrand = s.Of(s.Direction(s.Horizontal), s.Gap(10), s.Align(s.Center),
+		s.Padding(6, 8, 12, 8), s.Width(s.Fill))
 )
 
 // sidebarItem 描述侧栏导航项。
 type sidebarItem struct {
 	id, label, section string
+	icon               *ui.SVG
 }
 
 var navItems = []sidebarItem{
-	{"/", "仪表盘", "主要页面"},
-	{"/packages", "软件管理", "主要页面"},
-	{"/updates", "软件更新", "主要页面"},
-	{"/backup", "备份管理", "主要页面"},
-	{"/cache", "缓存管理", "主要页面"},
-	{"/proxy", "代理设置", "主要页面"},
-	{"/settings", "设置", "工具与管理"},
-	{"/licenses", "许可证管理", "工具与管理"},
-	{"/languages", "编程语言管理", "工具与管理"},
-	{"/logs", "日志查看", "工具与管理"},
+	{"/", "仪表盘", "主要页面", ic.Dashboard},
+	{"/packages", "软件管理", "主要页面", ic.Packages},
+	{"/updates", "软件更新", "主要页面", ic.Updates},
+	{"/backup", "备份管理", "主要页面", ic.Backup},
+	{"/cache", "缓存管理", "主要页面", ic.Cache},
+	{"/proxy", "代理设置", "主要页面", ic.Proxy},
+	{"/settings", "设置", "工具与管理", ic.Settings},
+	{"/licenses", "许可证管理", "工具与管理", ic.Licenses},
+	{"/languages", "编程语言管理", "工具与管理", ic.Languages},
+	{"/logs", "日志查看", "工具与管理", ic.Logs},
 }
 
 // sidebar 渲染左侧导航（选中项与当前路由双向同步）。
@@ -59,18 +68,18 @@ func (a *app) sidebar() {
 		ui.SidebarSection("主要页面", nil, func() {
 			for _, it := range navItems {
 				if it.section == "主要页面" {
-					ui.SidebarItem(it.id, nil, it.label)
+					ui.SidebarItem(it.id, it.icon, it.label)
 				}
 			}
 		})
 		ui.SidebarSection("工具与管理", nil, func() {
 			for _, it := range navItems {
 				if it.section == "工具与管理" {
-					ui.SidebarItem(it.id, nil, it.label)
+					ui.SidebarItem(it.id, it.icon, it.label)
 				}
 			}
 		})
-	}).Style(s.Of(s.Width(190))).Label("主导航")
+	}).Style(s.Of(s.Width(s.Fill), s.Grow(1), s.Height(0))).Label("主导航")
 }
 
 func navHas(id string) bool {
@@ -99,15 +108,20 @@ func (a *app) syncPageSignal() {
 
 // taskBar 渲染全局任务进度、取消按钮与错误文本。
 func (a *app) taskBar() {
-	ui.Row().Style(sRowFill).Children(func() {
-		ui.ProgressBar(a.progress).Style(sBar).Label("任务进度")
-		ui.Text(a.taskText).Style(sMuted)
+	ui.Row().Style(sStatusBar).Children(func() {
 		ui.Show(a.running, func() {
 			ui.Spinner().Style(s.Of(s.Width(16), s.Height(16)))
+			ui.ProgressBar(a.progress).Style(sBar).Label("任务进度")
 		})
-		ui.Button("取消任务").Disabled(func() bool { return !a.running.Get() }).OnClick(a.stopTask)
+		ui.Text(a.taskText).Style(sMuted)
+		btn(a, ic.Clear, "取消任务").Disabled(func() bool { return !a.running.Get() }).OnClick(a.stopTask)
 		ui.Spacer()
-		ui.Button(func() string {
+		btn(a, func() *ui.SVG {
+			if a.dark.Get() {
+				return ic.Sun
+			}
+			return ic.Moon
+		}, func() string {
 			if a.dark.Get() {
 				return "浅色主题"
 			}
@@ -116,10 +130,10 @@ func (a *app) taskBar() {
 			ctx := ui.Current()
 			if a.dark.Peek() {
 				a.dark.Set(false)
-				ctx.SetTheme(ui.LightTheme())
+				ctx.SetTheme(appLightTheme())
 			} else {
 				a.dark.Set(true)
-				ctx.SetTheme(ui.DarkTheme())
+				ctx.SetTheme(appDarkTheme())
 			}
 		})
 		ui.Text(func() string {
@@ -132,8 +146,14 @@ func (a *app) taskBar() {
 }
 
 // pageHeader 返回统一页面标题 + 说明 + 右侧操作区的横向容器。
-func pageHeader(title, subtitle string, actions func()) {
-	ui.Row().Style(s.Of(s.Direction(s.Horizontal), s.Width(s.Fill), s.Align(s.Center), s.Gap(10))).Children(func() {
+func pageHeader(icon *ui.SVG, title, subtitle string, actions func()) {
+	ui.Row().Style(s.Of(s.Direction(s.Horizontal), s.Width(s.Fill), s.Align(s.Center), s.Gap(12))).Children(func() {
+		if icon != nil {
+			ui.Column().Style(s.Of(s.Width(36), s.Height(36), s.Align(s.Center), s.Justify(s.Center),
+				s.Background(s.Palette.Accent.Alpha(0.16)), s.Radius(10))).Children(func() {
+				ui.Icon(icon).Style(s.Of(s.Width(20), s.Height(20), s.TextColor(s.Palette.Accent)))
+			})
+		}
 		ui.Column().Style(s.Of(s.Gap(2))).Children(func() {
 			ui.Text(title).Style(sTitle)
 			if subtitle != "" {

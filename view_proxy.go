@@ -99,8 +99,8 @@ func (p *proxyPage) render() {
 		_ = p.items.Get()
 		_ = p.chosen.Len()
 		ui.Column().Style(sPage).Children(func() {
-			pageHeader("代理设置", "管理 GitHub 下载/克隆/原始内容/SSH 代理源与连通性测试", func() {
-				ui.Button("抓取代理源").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
+			pageHeader(ic.Proxy, "代理设置", "管理 GitHub 下载/克隆/原始内容/SSH 代理源与连通性测试", func() {
+				btn(p.a, ic.Download, "抓取代理源").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
 					c := ui.Current()
 					p.a.startTask(c, "抓取代理源…", func(ctx context.Context, report func(string, float64)) string {
 						report("正在抓取代理源…", 0.3)
@@ -111,7 +111,7 @@ func (p *proxyPage) render() {
 						return fmt.Sprintf("抓取完成，写入 %d 条代理", n)
 					})
 				})
-				ui.Button("下载并解析").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
+				btn(p.a, ic.Download, "下载并解析").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
 					c := ui.Current()
 					p.a.startTask(c, "下载并解析代理规则…", func(ctx context.Context, report func(string, float64)) string {
 						report("正在下载代理规则文件…", 0.4)
@@ -122,7 +122,7 @@ func (p *proxyPage) render() {
 						return fmt.Sprintf("解析完成，写入 %d 条代理", n)
 					})
 				})
-				ui.Button("解析本地规则").OnClick(func() {
+				btn(p.a, ic.ParseProxy, "解析本地规则").OnClick(func() {
 					n, err := p.a.proxy.ParseProxyFile()
 					if err != nil {
 						p.a.showText("解析失败", err.Error())
@@ -131,7 +131,7 @@ func (p *proxyPage) render() {
 					ui.Current().Toast(fmt.Sprintf("解析完成，写入 %d 条代理", n))
 					p.reload()
 				})
-				ui.Button("清空").OnClick(func() {
+				btn(p.a, ic.ClearTable, "清空").OnClick(func() {
 					p.a.confirm("清空代理表", "确定删除全部代理及其测试记录？", func() {
 						n, err := p.a.proxy.ClearProxyTables()
 						if err != nil {
@@ -143,7 +143,7 @@ func (p *proxyPage) render() {
 						p.reload()
 					})
 				})
-				ui.Button("刷新").OnClick(p.reload)
+				btn(p.a, ic.Refresh, "刷新").OnClick(p.reload)
 			})
 			p.renderToolbar()
 			p.renderTable()
@@ -208,7 +208,7 @@ func (p *proxyPage) renderTable() {
 
 func (p *proxyPage) renderFooter() {
 	ui.Row().Style(sRowFill).Children(func() {
-		ui.Button("上一页").Disabled(func() bool { return p.page.Get() <= 0 }).OnClick(func() {
+		btn(p.a, ic.PagePrev, "上一页").Disabled(func() bool { return p.page.Get() <= 0 }).OnClick(func() {
 			p.page.Update(func(v int) int {
 				if v > 0 {
 					return v - 1
@@ -219,7 +219,7 @@ func (p *proxyPage) renderFooter() {
 		ui.Text(func() string {
 			return fmt.Sprintf("第 %d / %d 页", p.page.Get()+1, pageTotal(len(p.filtered()), p.pageSize.Get()))
 		})
-		ui.Button("下一页").Disabled(func() bool {
+		btn(p.a, ic.PageNext, "下一页").Disabled(func() bool {
 			return p.page.Get()+1 >= pageTotal(len(p.filtered()), p.pageSize.Get())
 		}).OnClick(func() { p.page.Update(func(v int) int { return v + 1 }) })
 		ui.Text(fmt.Sprintf("本页 %d 行 / 每页 %d 行", len(p.pageItems()), p.pageSize.Get())).Style(sMuted)

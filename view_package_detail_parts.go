@@ -58,7 +58,7 @@ func (d *detailPage) renderSideCards() {
 		ui.Column().Style(s.Of(s.Grow(1), s.Padding(12), s.Gap(6), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(10))).Children(func() {
 			ui.Text("许可证与语言").Style(sSubTitle)
 			ui.Row().Style(sRow).Children(func() {
-				ui.Button("设置许可证").OnClick(func() {
+				btn(d.a, ic.Edit, "设置许可证").OnClick(func() {
 					promptVal := optStrEmpty(det.AurLicenseName)
 					d.a.prompt("设置许可证", "输入 SPDX 许可证（留空清除）", promptVal, func(v string) {
 						v = strings.TrimSpace(v)
@@ -73,7 +73,7 @@ func (d *detailPage) renderSideCards() {
 						d.reload(d.current)
 					})
 				})
-				ui.Button("设置语言").OnClick(func() { d.promptLanguage(det) })
+				btn(d.a, ic.Edit, "设置语言").OnClick(func() { d.promptLanguage(det) })
 			})
 			ui.Text("语言: " + d.languageNames(det.LanguageIDs)).Style(sMuted)
 			if entry := d.entry.Get(); entry != nil {
@@ -145,12 +145,12 @@ func (d *detailPage) promptLanguage(det *model.SoftwareDetail) {
 
 func (d *detailPage) renderToolbar() {
 	ui.Row().Style(sRowFill).Children(func() {
-		ui.PrimaryButton("检查上游").Disabled(func() bool { return d.a.running.Get() }).OnClick(func() {
+		primaryBtn(d.a, ic.Check, "检查上游").Disabled(func() bool { return d.a.running.Get() }).OnClick(func() {
 			name := d.current
 			c := ui.Current()
 			runCheckTask(d.a, c, []string{name})
 		})
-		ui.Button("更新 AUR 信息").Disabled(func() bool { return d.a.running.Get() }).OnClick(func() {
+		btn(d.a, ic.Refresh, "更新 AUR 信息").Disabled(func() bool { return d.a.running.Get() }).OnClick(func() {
 			name := d.current
 			c := ui.Current()
 			d.a.startTask(c, "更新 AUR 信息…", func(ctx context.Context, report func(string, float64)) string {
@@ -161,11 +161,11 @@ func (d *detailPage) renderToolbar() {
 				return fmt.Sprintf("AUR 信息更新完成：成功 %d，失败 %d", res.Updated, res.Failed)
 			})
 		})
-		ui.Button("编辑").OnClick(func() {
+		btn(d.a, ic.Edit, "编辑").OnClick(func() {
 			name := d.current
 			d.a.pkgForm.openEdit(name, func() { d.reload(name) })
 		})
-		ui.Button("删除").OnClick(func() {
+		btn(d.a, ic.Delete, "删除").OnClick(func() {
 			name := d.current
 			det := d.detail.Peek()
 			if det == nil {
@@ -180,12 +180,12 @@ func (d *detailPage) renderToolbar() {
 			})
 		})
 		ui.Spacer()
-		ui.Button("上一个").Disabled(func() bool { return d.prev.Get() == nil }).OnClick(func() {
+		btn(d.a, ic.ArrowLeft, "上一个").Disabled(func() bool { return d.prev.Get() == nil }).OnClick(func() {
 			if p := d.prev.Peek(); p != nil {
 				d.a.router.Push("/packages/" + *p)
 			}
 		})
-		ui.Button("下一个").Disabled(func() bool { return d.next.Get() == nil }).OnClick(func() {
+		btn(d.a, ic.ArrowRight, "下一个").Disabled(func() bool { return d.next.Get() == nil }).OnClick(func() {
 			if n := d.next.Peek(); n != nil {
 				d.a.router.Push("/packages/" + *n)
 			}

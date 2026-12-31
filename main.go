@@ -3,8 +3,12 @@
 package main
 
 import (
+	"bytes"
 	_ "embed"
 	"flag"
+	"image"
+	"image/color"
+	"image/png"
 	"log"
 	"os"
 	"path/filepath"
@@ -23,14 +27,30 @@ import (
 //go:embed resources/icon.png
 var iconPNG []byte
 
-// configRoot 返回旧版应用配置根目录（~/.config/com.zxp19821005.aur-helper）。
+// configRoot 返回应用配置根目录（~/.config/my_aur_helper）。
 func configRoot() string {
 	base, err := os.UserConfigDir()
 	if err != nil {
 		home, _ := os.UserHomeDir()
 		base = filepath.Join(home, ".config")
 	}
-	return filepath.Join(base, "com.zxp19821005.aur-helper")
+	return filepath.Join(base, "my_aur_helper")
+}
+
+// migrateLegacyPaths 把旧配置目录 com.zxp19821005.aur-helper 写入的路径设置
+// （日志目录、内存缓存目录）迁移到新的 my_aur_helper 配置目录。
+func migrateLegacyPaths(st *store.Store) {
+	const oldName = "com.zxp19821005.aur-helper"
+	for _, key := range []string{"log_dir", "memory_cache_dir"} {
+		v, ok := st.GetSettingValue(key)
+		if !ok || !strings.Contains(v, oldName) {
+			continue
+		}
+		nv := strings.ReplaceAll(v, oldName, "my_aur_helper")
+		if err := st.SetSetting(key, nv); err == nil {
+			log.Printf("已迁移设置 %s: %s -> %s", key, v, nv)
+		}
+	}
 }
 
 // defaultDBPath 返回默认数据库路径，可用 MY_AUR_HELPER_DB 覆盖。
@@ -80,6 +100,7 @@ func main() {
 	if err := st.Initialize(); err != nil {
 		log.Fatalf("迁移数据库失败: %v", err)
 	}
+	migrateLegacyPaths(st)
 	initLogging(st)
 	defer logging.Close()
 	logging.Infof("main", "启动 My-AUR-Helper，数据库: %s", *dbFlag)
@@ -116,6 +137,10 @@ func main() {
 			StateKey:  "main",
 			Content:   ui.View(a.view),
 		})
+		// 设置窗口图标（标题栏与任务栏按钮）；X11 需要显式设置，Wayland 还需桌面条目。
+		if err := win.SetIcon(windowIconPNG()); err != nil {
+			logging.Warnf("main", "设置窗口图标失败: %v", err)
+		}
 		// 关闭策略：默认最小化到托盘；close_action=exit 时直接退出。
 		win.OnClose(func(e *mygo.CloseEvent) {
 			if e.Quitting {
@@ -149,6 +174,46 @@ func main() {
 		logging.Errorf("main", "应用退出异常: %v", err)
 		log.Fatal(err)
 	}
+}
+
+// windowIconPNG 把内嵌 512×512 图标按 4×4 区域平均缩到 128×128，
+// 作为窗口 _NET_WM_ICON 使用：体积更小，避免超出 X11 单次属性写入请求上限。
+func windowIconPNG() []byte {
+	src, err := png.Decode(bytes.NewReader(iconPNG))
+	if err != nil {
+		return iconPNG
+	}
+	b := src.Bounds()
+	const dstSize = 128
+	dst := image.NewNRGBA(image.Rect(0, 0, dstSize, dstSize))
+	scale := b.Dx() / dstSize
+	if scale < 1 {
+		scale = 1
+	}
+	for y := 0; y < dstSize; y++ {
+		for x := 0; x < dstSize; x++ {
+			var r, g, bl, a, n uint32
+			for dy := 0; dy < scale; dy++ {
+				for dx := 0; dx < scale; dx++ {
+					cr, cg, cb, ca := src.At(b.Min.X+x*scale+dx, b.Min.Y+y*scale+dy).RGBA()
+					r += cr
+					g += cg
+					bl += cb
+					a += ca
+					n++
+				}
+			}
+			dst.SetNRGBA(x, y, color.NRGBA{
+				R: uint8(r / n >> 8), G: uint8(g / n >> 8),
+				B: uint8(bl / n >> 8), A: uint8(a / n >> 8),
+			})
+		}
+	}
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, dst); err != nil {
+		return iconPNG
+	}
+	return buf.Bytes()
 }
 
 // startCacheFlush 按 memory_cache_write_interval 周期写盘，返回停止函数。

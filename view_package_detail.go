@@ -77,8 +77,8 @@ func (d *detailPage) render(pkgname string) {
 	ui.Dynamic(func() {
 		_ = d.detail.Get()
 		ui.Column().Style(sPage).Children(func() {
-			pageHeader("软件详情", "包名: "+pkgname, func() {
-				ui.Button("返回列表").OnClick(func() { d.a.router.Push("/packages") })
+			pageHeader(ic.Packages, "软件详情", "包名: "+pkgname, func() {
+				btn(d.a, ic.ArrowLeft, "返回列表").OnClick(func() { d.a.router.Push("/packages") })
 			})
 			ui.Show(func() bool { return d.errMsg.Get() != "" }, func() {
 				ui.Text(d.errMsg).Style(sDanger)
@@ -165,6 +165,6 @@ func (d *detailPage) renderStatusRow() {
 		ui.Field("二进制文件", func() { ui.Switch(d.binaryFiles, "") })
 		ui.Field("检查器", func() { ui.Select(d.checker, checkerLabels()).Style(s.Of(s.Width(150))) })
 		ui.Field("跳过检查", func() { ui.Switch(d.skipCheck, "") })
-		ui.PrimaryButton("保存状态").OnClick(d.saveStatus)
+		primaryBtn(d.a, ic.Save, "保存状态").OnClick(d.saveStatus)
 	})
 }

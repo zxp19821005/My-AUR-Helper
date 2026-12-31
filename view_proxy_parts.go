@@ -11,7 +11,7 @@ import (
 
 func (p *proxyPage) renderToolbar() {
 	ui.Row().Style(sRowFill).Children(func() {
-		ui.PrimaryButton(func() string {
+		primaryBtn(p.a, ic.TestBatch, func() string {
 			if n := p.chosen.Len(); n > 0 {
 				return fmt.Sprintf("测试所选 (%d)", n)
 			}
@@ -38,7 +38,7 @@ func (p *proxyPage) renderToolbar() {
 				return fmt.Sprintf("代理测试完成：成功 %d / 共 %d", ok, len(results))
 			})
 		})
-		ui.Button("编辑所选").Disabled(func() bool { return p.chosen.Len() != 1 }).OnClick(func() {
+		btn(p.a, ic.Edit, "编辑所选").Disabled(func() bool { return p.chosen.Len() != 1 }).OnClick(func() {
 			ids := p.chosen.PeekKeys()
 			if len(ids) == 1 {
 				p.openEdit(ids[0])
@@ -80,7 +80,7 @@ func (p *proxyPage) renderEditDialog() {
 			ui.Field("启用", func() { ui.Switch(p.editActive, "") })
 		})
 		ui.Row().Style(sRowEnd).Children(func() {
-			ui.Button("测试").OnClick(func() {
+			btn(p.a, ic.TestSingle, "测试").OnClick(func() {
 				id := p.editID.Peek()
 				c := ui.Current()
 				p.a.startTask(c, "测试单个代理…", func(ctx context.Context, report func(string, float64)) string {
@@ -94,7 +94,7 @@ func (p *proxyPage) renderEditDialog() {
 					return "代理不可用: " + optStr(r.Error)
 				})
 			})
-			ui.Button("删除").OnClick(func() {
+			btn(p.a, ic.Delete, "删除").OnClick(func() {
 				id := p.editID.Peek()
 				p.editOpen.Set(false)
 				p.a.confirm("删除代理", "确定删除该代理及其测试记录？", func() {
@@ -106,8 +106,8 @@ func (p *proxyPage) renderEditDialog() {
 					p.reload()
 				})
 			})
-			ui.Button("取消").OnClick(func() { p.editOpen.Set(false) })
-			ui.PrimaryButton("保存").OnClick(func() {
+			btn(p.a, ic.Clear, "取消").OnClick(func() { p.editOpen.Set(false) })
+			primaryBtn(p.a, ic.Save, "保存").OnClick(func() {
 				id := p.editID.Peek()
 				if err := p.a.proxy.UpdateProxy(id, p.editName.Peek(), p.editURL.Peek(), p.editType.Peek()); err != nil {
 					ui.Current().Toast("保存失败: " + err.Error())

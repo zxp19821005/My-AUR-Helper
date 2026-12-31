@@ -1,0 +1,88 @@
+// ui_buttons.go 提供统一的图标/文字按钮工厂与「显示设置」中的按钮显示模式：
+// icon=仅图标、text=仅文字、both=图标和文字。模式信号变化时按钮内容实时显隐。
+package main
+
+import (
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
+
+const (
+	buttonModeIcon = "icon"
+	buttonModeText = "text"
+	buttonModeBoth = "both"
+
+	// buttonModeSettingKey 是设置在 settings 表中的键名。
+	buttonModeSettingKey = "display_button_mode"
+)
+
+var buttonModeOptions = []string{buttonModeIcon, buttonModeText, buttonModeBoth}
+
+// buttonModeName 返回按钮显示模式的界面名称。
+func buttonModeName(v string) string {
+	switch v {
+	case buttonModeIcon:
+		return "仅显示图标"
+	case buttonModeText:
+		return "仅显示文字"
+	default:
+		return "图标和文字"
+	}
+}
+
+// normalizeButtonMode 将未知/空值归一化为默认的图标和文字模式。
+func normalizeButtonMode(v string) string {
+	for _, opt := range buttonModeOptions {
+		if v == opt {
+			return opt
+		}
+	}
+	return buttonModeBoth
+}
+
+// showButtonIcon 报告该显示模式下按钮是否渲染图标。
+func showButtonIcon(mode string) bool { return mode != buttonModeText }
+
+// showButtonText 报告该显示模式下按钮是否渲染文字。
+func showButtonText(mode string) bool { return mode != buttonModeIcon }
+
+// btn 创建普通按钮：图标与文字随 a.btnMode 信号动态显隐。
+func btn[V ui.StringValue, I ui.SVGValue](a *app, icon I, label V) ui.Element {
+	return makeButton(a, icon, label, false)
+}
+
+// primaryBtn 创建强调色主按钮（样式同 btn）。
+func primaryBtn[V ui.StringValue, I ui.SVGValue](a *app, icon I, label V) ui.Element {
+	return makeButton(a, icon, label, true)
+}
+
+// makeButton 构造包含图标/文字子元素的按钮，Label/Tooltip 始终给出可访问名称。
+func makeButton[V ui.StringValue, I ui.SVGValue](a *app, icon I, label V, primary bool) ui.Element {
+	var el ui.Element
+	if primary {
+		el = ui.PrimaryButton("")
+	} else {
+		el = ui.Button("")
+	}
+	el.Label(label)
+	el.Tooltip(label)
+	el.Children(func() {
+		ui.Show(func() bool { return showButtonIcon(a.btnMode.Get()) }, func() {
+			ui.Icon(icon).Style(s.Of(s.Width(16), s.Height(16)))
+		})
+		ui.Show(func() bool { return showButtonText(a.btnMode.Get()) }, func() {
+			ui.Text(label).Style(s.Of(s.NoWrap(true)))
+		})
+	})
+	return el
+}
+
+// loadButtonMode 从数据库读取按钮显示模式设置。
+func loadButtonMode(st interface {
+	GetSettingValue(key string) (string, bool)
+}) string {
+	if v, ok := st.GetSettingValue(buttonModeSettingKey); ok {
+		return normalizeButtonMode(v)
+	}
+	return buttonModeBoth
+}

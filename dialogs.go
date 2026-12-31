@@ -21,8 +21,8 @@ func (a *app) renderDialogs() {
 		ui.Text(a.promptHint).Style(sMuted)
 		ui.TextInput(a.promptValue).Label(a.promptTitle.Peek()).Focus()
 		ui.Row().Style(sRowEnd).Children(func() {
-			ui.Button("取消").OnClick(func() { a.promptOpen.Set(false) })
-			ui.PrimaryButton("确定").OnClick(func() {
+			btn(a, ic.Clear, "取消").OnClick(func() { a.promptOpen.Set(false) })
+			primaryBtn(a, ic.Check, "确定").OnClick(func() {
 				v := a.promptValue.Peek()
 				a.promptOpen.Set(false)
 				if a.promptAction != nil {
@@ -39,7 +39,7 @@ func (a *app) renderDialogs() {
 			ui.Text(a.textContent).Style(sMono)
 		})
 		ui.Row().Style(sRowEnd).Children(func() {
-			ui.PrimaryButton("关闭").OnClick(func() { a.textOpen.Set(false) })
+			primaryBtn(a, ic.Clear, "关闭").OnClick(func() { a.textOpen.Set(false) })
 		})
 	})
 }

@@ -105,7 +105,7 @@ func (p *logsPage) render() {
 	ui.Dynamic(func() {
 		_ = p.entries.Get()
 		ui.Column().Style(sPage).Children(func() {
-			pageHeader("日志查看", p.info.Get(), nil)
+			pageHeader(ic.Logs, "日志查看", p.info.Get(), nil)
 			p.renderToolbar()
 			ui.Show(func() bool { return p.errMsg.Get() != "" }, func() {
 				ui.Text(p.errMsg).Style(sDanger)
@@ -118,8 +118,8 @@ func (p *logsPage) render() {
 
 func (p *logsPage) renderToolbar() {
 	ui.Row().Style(sRowFill).Children(func() {
-		ui.Button("刷新").OnClick(p.reload)
-		ui.Button("清空当天日志").OnClick(func() {
+		btn(p.a, ic.Refresh, "刷新").OnClick(p.reload)
+		btn(p.a, ic.ClearTable, "清空当天日志").OnClick(func() {
 			p.a.confirm("清空当天日志", "确定清空今天的日志文件内容？", func() {
 				if err := p.a.logs.ClearLogs(); err != nil {
 					p.errMsg.Set("清空失败: " + err.Error())
@@ -164,7 +164,7 @@ func (p *logsPage) renderTable() {
 
 func (p *logsPage) renderFooter() {
 	ui.Row().Style(sRowFill).Children(func() {
-		ui.Button("上一页").Disabled(func() bool { return p.page.Get() <= 0 }).OnClick(func() {
+		btn(p.a, ic.PagePrev, "上一页").Disabled(func() bool { return p.page.Get() <= 0 }).OnClick(func() {
 			p.page.Update(func(v int) int {
 				if v > 0 {
 					return v - 1
@@ -175,7 +175,7 @@ func (p *logsPage) renderFooter() {
 		ui.Text(func() string {
 			return fmt.Sprintf("第 %d / %d 页", p.page.Get()+1, pageTotal(len(p.filtered()), p.pageSize.Get()))
 		})
-		ui.Button("下一页").Disabled(func() bool {
+		btn(p.a, ic.PageNext, "下一页").Disabled(func() bool {
 			return p.page.Get()+1 >= pageTotal(len(p.filtered()), p.pageSize.Get())
 		}).OnClick(func() { p.page.Update(func(v int) int { return v + 1 }) })
 		ui.Text(fmt.Sprintf("共 %d 条 · 本页 %d 行 / 每页 %d 行",

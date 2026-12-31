@@ -18,7 +18,7 @@ func (p *dashboardPage) renderTools() {
 	ui.Column().Style(sCard).Children(func() {
 		ui.Text("维护工具").Style(sSubTitle)
 		ui.Row().Style(s.Of(s.Direction(s.Horizontal), s.Gap(8))).Children(func() {
-			ui.Button("校验上游 URL").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
+			btn(p.a, ic.Check, "校验上游 URL").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
 				c := ui.Current()
 				p.a.startTask(c, "校验上游 URL 可用性…", func(ctx context.Context, report func(string, float64)) string {
 					res, err := service.ValidateUpstreamURLs(ctx, p.a.st)
@@ -28,7 +28,7 @@ func (p *dashboardPage) renderTools() {
 					return fmt.Sprintf("上游 URL 校验完成：共 %d，更新 %d", res.Total, res.Updated)
 				})
 			})
-			ui.Button("搜索 AUR 包").OnClick(func() {
+			btn(p.a, ic.Search, "搜索 AUR 包").OnClick(func() {
 				p.a.prompt("搜索 AUR 包", "输入关键词", "", func(keyword string) {
 					keyword = strings.TrimSpace(keyword)
 					if keyword == "" {
@@ -50,7 +50,7 @@ func (p *dashboardPage) renderTools() {
 					})
 				})
 			})
-			ui.Button("Tags 缓存统计").OnClick(func() {
+			btn(p.a, ic.Info, "Tags 缓存统计").OnClick(func() {
 				stats, err := service.GetGitHubTagCacheStats(p.a.st)
 				if err != nil {
 					p.a.showText("获取缓存统计失败", err.Error())
@@ -58,7 +58,7 @@ func (p *dashboardPage) renderTools() {
 				}
 				p.a.showText("GitHub tags 缓存统计", fmt.Sprintf("缓存仓库数: %d\nTTL: %d 秒", stats.Count, stats.TTLSeconds))
 			})
-			ui.Button("清理过期 Tags 缓存").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
+			btn(p.a, ic.ClearTable, "清理过期 Tags 缓存").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
 				c := ui.Current()
 				p.a.startTask(c, "清理过期 GitHub tags 缓存…", func(ctx context.Context, report func(string, float64)) string {
 					n, err := service.ClearExpiredGitHubTagCache(p.a.st)
@@ -68,7 +68,7 @@ func (p *dashboardPage) renderTools() {
 					return fmt.Sprintf("已清理 %d 条过期 tags 缓存", n)
 				})
 			})
-			ui.Button("清空 Tags 缓存").OnClick(func() {
+			btn(p.a, ic.ClearTable, "清空 Tags 缓存").OnClick(func() {
 				p.a.confirm("清空 Tags 缓存", "确定清空 github_tag_cache 表全部记录？", func() {
 					n, err := service.ClearGitHubTagCache(p.a.st)
 					if err != nil {
@@ -78,7 +78,7 @@ func (p *dashboardPage) renderTools() {
 					ui.Current().Toast(fmt.Sprintf("已清空 %d 条 tags 缓存", n))
 				})
 			})
-			ui.Button("预加载 Tags 缓存").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
+			btn(p.a, ic.PreloadTag, "预加载 Tags 缓存").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
 				p.a.prompt("预加载 GitHub tags 缓存", "输入 owner/repo（如 electron/electron）", "", func(repo string) {
 					parts := strings.SplitN(strings.TrimSpace(repo), "/", 2)
 					if len(parts) != 2 || parts[0] == "" || parts[1] == "" {
@@ -97,7 +97,7 @@ func (p *dashboardPage) renderTools() {
 					})
 				})
 			})
-			ui.Button("查询已安装包").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
+			btn(p.a, ic.Packages, "查询已安装包").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
 				c := ui.Current()
 				p.a.runAsyncText(c, "已安装的 Arch 软件包", func(ctx context.Context) (string, error) {
 					pkgs, err := service.ListInstalledPackages(ctx)
@@ -113,7 +113,7 @@ func (p *dashboardPage) renderTools() {
 					return fmt.Sprintf("共 %d 个已安装包\n%s", len(pkgs), strings.Join(pkgs[:limit], "\n")+suffix), nil
 				})
 			})
-			ui.Button("查询包版本").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
+			btn(p.a, ic.UpdateApply, "查询包版本").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
 				p.a.prompt("查询已安装包版本", "输入包名（pacman -Qi）", "", func(pkgname string) {
 					pkgname = strings.TrimSpace(pkgname)
 					if pkgname == "" {

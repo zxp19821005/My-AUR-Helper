@@ -45,8 +45,8 @@ func (p *dashboardPage) render() {
 	ui.Dynamic(func() {
 		_ = p.stats.Get()
 		ui.Column().Style(sPage).Children(func() {
-			pageHeader("仪表盘", "软件包、备份、缓存与代理的总览", func() {
-				ui.Button("刷新").OnClick(p.reload)
+			pageHeader(ic.Dashboard, "仪表盘", "软件包、备份、缓存与代理的总览", func() {
+				btn(p.a, ic.Refresh, "刷新").OnClick(p.reload)
 			})
 			if msg := p.err.Get(); msg != "" {
 				ui.Text("加载统计失败: " + msg).Style(sDanger)
@@ -59,12 +59,22 @@ func (p *dashboardPage) render() {
 	})
 }
 
-// statCard 渲染一张统计卡片。
-func statCard(label, value, hint string) {
-	ui.Column().Style(s.Of(s.Grow(1), s.Padding(14), s.Gap(6), s.BorderWidth(1),
+// statCard 渲染一张带语义图标的统计卡片。
+func statCard(icon *ui.SVG, label, value, hint string) {
+	ui.Column().Style(s.Of(s.Grow(1), s.Padding(14), s.Gap(8), s.BorderWidth(1),
 		s.BorderColor(s.Palette.Border), s.Radius(10), s.Background(s.Palette.Surface))).Children(func() {
-		ui.Text(label).Style(sMuted)
-		ui.Text(value).Style(sCardNum)
+		ui.Row().Style(sRow).Children(func() {
+			if icon != nil {
+				ui.Column().Style(s.Of(s.Width(34), s.Height(34), s.Align(s.Center), s.Justify(s.Center),
+					s.Background(s.Palette.Accent.Alpha(0.16)), s.Radius(8))).Children(func() {
+					ui.Icon(icon).Style(s.Of(s.Width(18), s.Height(18), s.TextColor(s.Palette.Accent)))
+				})
+			}
+			ui.Column().Style(s.Of(s.Gap(2))).Children(func() {
+				ui.Text(label).Style(sMuted)
+				ui.Text(value).Style(sCardNum)
+			})
+		})
 		if hint != "" {
 			ui.Text(hint).Style(sMuted)
 		}
@@ -80,20 +90,20 @@ func (p *dashboardPage) renderCards() {
 		return fn(st)
 	}
 	ui.Row().Style(sRowFill).Children(func() {
-		statCard("软件总数", fmt.Sprintf("%d", get(func(x *model.DashboardStats) int64 { return x.PkgTotal })), "本地跟踪的 AUR 软件包")
-		statCard("需更新", fmt.Sprintf("%d", get(func(x *model.DashboardStats) int64 { return x.PkgOutdated })), "上游版本高于 AUR/本地")
-		statCard("已是最新", fmt.Sprintf("%d", get(func(x *model.DashboardStats) int64 { return x.PkgUpdated })), "无需处理")
+		statCard(ic.Packages, "软件总数", fmt.Sprintf("%d", get(func(x *model.DashboardStats) int64 { return x.PkgTotal })), "本地跟踪的 AUR 软件包")
+		statCard(ic.StatusInfo, "需更新", fmt.Sprintf("%d", get(func(x *model.DashboardStats) int64 { return x.PkgOutdated })), "上游版本高于 AUR/本地")
+		statCard(ic.StatusSuccess, "已是最新", fmt.Sprintf("%d", get(func(x *model.DashboardStats) int64 { return x.PkgUpdated })), "无需处理")
 	})
 	ui.Row().Style(sRowFill).Children(func() {
-		statCard("备份总数", fmt.Sprintf("%d", get(func(x *model.DashboardStats) int64 { return x.BackupTotal })), "backup_software 记录")
-		statCard("缓存总数", fmt.Sprintf("%d", get(func(x *model.DashboardStats) int64 { return x.CacheTotal })), "cache_software 记录")
-		statCard("代理", fmt.Sprintf("%d / %d", get(func(x *model.DashboardStats) int64 { return x.ProxyActive }),
+		statCard(ic.Backup, "备份总数", fmt.Sprintf("%d", get(func(x *model.DashboardStats) int64 { return x.BackupTotal })), "backup_software 记录")
+		statCard(ic.Cache, "缓存总数", fmt.Sprintf("%d", get(func(x *model.DashboardStats) int64 { return x.CacheTotal })), "cache_software 记录")
+		statCard(ic.Proxy, "代理", fmt.Sprintf("%d / %d", get(func(x *model.DashboardStats) int64 { return x.ProxyActive }),
 			get(func(x *model.DashboardStats) int64 { return x.ProxyTotal })), "启用 / 全部代理")
 	})
 	ui.Row().Style(sRowFill).Children(func() {
-		statCard("许可证", fmt.Sprintf("%d", get(func(x *model.DashboardStats) int64 { return x.LicenseTotal })), "enum_licenses")
-		statCard("编程语言", fmt.Sprintf("%d", get(func(x *model.DashboardStats) int64 { return x.LanguageTotal })), "enum_programming_languages")
-		statCard("数据库", p.a.dbPath, "")
+		statCard(ic.Licenses, "许可证", fmt.Sprintf("%d", get(func(x *model.DashboardStats) int64 { return x.LicenseTotal })), "enum_licenses")
+		statCard(ic.Languages, "编程语言", fmt.Sprintf("%d", get(func(x *model.DashboardStats) int64 { return x.LanguageTotal })), "enum_programming_languages")
+		statCard(ic.MemoryStick, "数据库", p.a.dbPath, "")
 	})
 }
 
@@ -112,26 +122,26 @@ func (p *dashboardPage) renderOutdated() {
 }
 
 func (p *dashboardPage) renderEntries() {
-	entries := []struct{ label, path string }{
-		{"软件管理", "/packages"},
-		{"软件更新", "/updates"},
-		{"备份管理", "/backup"},
-		{"缓存管理", "/cache"},
-		{"代理设置", "/proxy"},
-		{"设置", "/settings"},
-		{"许可证管理", "/licenses"},
-		{"编程语言管理", "/languages"},
-		{"日志查看", "/logs"},
+	entries := []struct {
+		label, path string
+		icon        *ui.SVG
+	}{
+		{"软件管理", "/packages", ic.Packages},
+		{"软件更新", "/updates", ic.Updates},
+		{"备份管理", "/backup", ic.Backup},
+		{"缓存管理", "/cache", ic.Cache},
+		{"代理设置", "/proxy", ic.Proxy},
+		{"设置", "/settings", ic.Settings},
+		{"许可证管理", "/licenses", ic.Licenses},
+		{"编程语言管理", "/languages", ic.Languages},
+		{"日志查看", "/logs", ic.Logs},
 	}
 	ui.Column().Style(sCard).Children(func() {
 		ui.Text("模块入口").Style(sSubTitle)
 		ui.Row().Style(s.Of(s.Direction(s.Horizontal), s.Gap(8))).Children(func() {
-			for i, e := range entries {
-				if i > 0 && i%5 == 0 {
-					ui.Row().Style(s.Of(s.Width(0))).Children(func() {})
-				}
+			for _, e := range entries {
 				path := e.path
-				ui.Button(e.label).OnClick(func() { p.a.router.Push(path) })
+				btn(p.a, e.icon, e.label).OnClick(func() { p.a.router.Push(path) })
 			}
 		})
 	})

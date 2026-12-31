@@ -94,14 +94,14 @@ func ParseJSContent(content string) []model.ProxyInfo {
 	return proxies
 }
 
-// DefaultConfigDir 返回旧应用配置根目录。
+// DefaultConfigDir 返回应用配置根目录（~/.config/my_aur_helper）。
 func DefaultConfigDir() string {
 	base, err := os.UserConfigDir()
 	if err != nil {
 		home, _ := os.UserHomeDir()
 		base = filepath.Join(home, ".config")
 	}
-	return filepath.Join(base, "com.zxp19821005.aur-helper")
+	return filepath.Join(base, "my_aur_helper")
 }
 
 // ProxyRulesPath 返回默认代理规则文件路径。

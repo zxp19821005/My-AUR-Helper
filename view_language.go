@@ -94,7 +94,7 @@ func (p *languagePage) render() {
 	ui.Dynamic(func() {
 		_ = p.items.Get()
 		ui.Column().Style(sPage).Children(func() {
-			pageHeader("编程语言管理", "enum_programming_languages：语言名称与简称", nil)
+			pageHeader(ic.Languages, "编程语言管理", "enum_programming_languages：语言名称与简称", nil)
 			p.renderToolbar()
 			ui.Show(func() bool { return p.errMsg.Get() != "" }, func() {
 				ui.Text(p.errMsg).Style(sDanger)
@@ -108,11 +108,11 @@ func (p *languagePage) render() {
 
 func (p *languagePage) renderToolbar() {
 	ui.Row().Style(sRowFill).Children(func() {
-		ui.PrimaryButton("新增").OnClick(func() { p.openEdit(nil) })
-		ui.Button("编辑所选").Disabled(func() bool { return p.selected.Get() == "" }).OnClick(func() {
+		primaryBtn(p.a, ic.Add, "新增").OnClick(func() { p.openEdit(nil) })
+		btn(p.a, ic.Edit, "编辑所选").Disabled(func() bool { return p.selected.Get() == "" }).OnClick(func() {
 			p.openEdit(p.findByName(p.selected.Peek()))
 		})
-		ui.Button("删除所选").Disabled(func() bool { return p.selected.Get() == "" }).OnClick(func() {
+		btn(p.a, ic.Delete, "删除所选").Disabled(func() bool { return p.selected.Get() == "" }).OnClick(func() {
 			name := p.selected.Peek()
 			p.a.confirm("删除语言", fmt.Sprintf("确定删除编程语言 %s？", name), func() {
 				if err := p.a.enums.DeleteLanguage(name); err != nil {
@@ -123,7 +123,7 @@ func (p *languagePage) renderToolbar() {
 				p.reload()
 			})
 		})
-		ui.Button("刷新").OnClick(p.reload)
+		btn(p.a, ic.Refresh, "刷新").OnClick(p.reload)
 		ui.Spacer()
 		ui.SearchField(p.query).Placeholder("搜索名称 / 简称").Label("搜索语言").
 			Style(s.Of(s.Width(240))).OnChange(func() { p.page.Set(0) })
@@ -152,7 +152,7 @@ func (p *languagePage) renderTable() {
 
 func (p *languagePage) renderFooter() {
 	ui.Row().Style(sRowFill).Children(func() {
-		ui.Button("上一页").Disabled(func() bool { return p.page.Get() <= 0 }).OnClick(func() {
+		btn(p.a, ic.PagePrev, "上一页").Disabled(func() bool { return p.page.Get() <= 0 }).OnClick(func() {
 			p.page.Update(func(v int) int {
 				if v > 0 {
 					return v - 1
@@ -163,7 +163,7 @@ func (p *languagePage) renderFooter() {
 		ui.Text(func() string {
 			return fmt.Sprintf("第 %d / %d 页", p.page.Get()+1, pageTotal(len(p.filtered()), p.pageSize.Get()))
 		})
-		ui.Button("下一页").Disabled(func() bool {
+		btn(p.a, ic.PageNext, "下一页").Disabled(func() bool {
 			return p.page.Get()+1 >= pageTotal(len(p.filtered()), p.pageSize.Get())
 		}).OnClick(func() { p.page.Update(func(v int) int { return v + 1 }) })
 		ui.Text(fmt.Sprintf("共 %d 条 · 本页 %d 行 / 每页 %d 行",
@@ -190,8 +190,8 @@ func (p *languagePage) renderEditDialog() {
 			ui.Text(p.editErr).Style(sDanger)
 		})
 		ui.Row().Style(sRowEnd).Children(func() {
-			ui.Button("取消").OnClick(func() { p.editOpen.Set(false) })
-			ui.PrimaryButton("保存").OnClick(func() {
+			btn(p.a, ic.Clear, "取消").OnClick(func() { p.editOpen.Set(false) })
+			primaryBtn(p.a, ic.Save, "保存").OnClick(func() {
 				name := strings.TrimSpace(p.editName.Peek())
 				if name == "" {
 					p.editErr.Set("语言名称不能为空")

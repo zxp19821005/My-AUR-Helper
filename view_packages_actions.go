@@ -16,7 +16,7 @@ import (
 func (p *packagesPage) renderToolbar() {
 	ui.Column().Style(s.Of(s.Gap(6), s.Width(s.Fill))).Children(func() {
 		ui.Row().Style(sRowFill).Children(func() {
-			ui.PrimaryButton(func() string {
+			primaryBtn(p.a, ic.Check, func() string {
 				if n := p.chosen.Len(); n > 0 {
 					return fmt.Sprintf("检查所选 (%d)", n)
 				}
@@ -30,7 +30,7 @@ func (p *packagesPage) renderToolbar() {
 				c := ui.Current()
 				runCheckTask(p.a, c, names)
 			})
-			ui.Button("同步 AUR").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
+			btn(p.a, ic.RefreshCcw, "同步 AUR").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
 				c := ui.Current()
 				p.a.startTask(c, "同步 AUR 全量元数据…", func(ctx context.Context, report func(string, float64)) string {
 					res, err := p.a.syncSvc.SyncFromAur(ctx)
@@ -40,7 +40,7 @@ func (p *packagesPage) renderToolbar() {
 					return fmt.Sprintf("AUR 同步完成：处理 %d 条，新增 %d，失败 %d", res.Synced, res.Created, res.Failed)
 				})
 			})
-			ui.Button("更新 AUR 信息").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
+			btn(p.a, ic.Refresh, "更新 AUR 信息").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
 				names := p.targets()
 				if len(names) == 0 {
 					ui.Current().Toast("没有需要更新的包")
@@ -55,7 +55,7 @@ func (p *packagesPage) renderToolbar() {
 					return fmt.Sprintf("AUR 信息更新完成：成功 %d，失败 %d", res.Updated, res.Failed)
 				})
 			})
-			ui.Button("按维护者同步").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
+			btn(p.a, ic.RefreshCcw, "按维护者同步").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
 				def, _ := p.a.st.GetSettingValue("aur_username")
 				p.a.prompt("按维护者同步", "输入 AUR 维护者用户名", def, func(username string) {
 					username = strings.TrimSpace(username)
@@ -72,7 +72,7 @@ func (p *packagesPage) renderToolbar() {
 					})
 				})
 			})
-			ui.Button("从 PKGBUILD 同步").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
+			btn(p.a, ic.SyncPkgbuild, "从 PKGBUILD 同步").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
 				dir, _ := p.a.st.GetSettingValue("aur_packages_dir")
 				p.a.prompt("从本地 PKGBUILD 同步", "输入 AUR 包文件根目录（每个包一个子目录）", dir, func(root string) {
 					root = strings.TrimSpace(root)
@@ -90,7 +90,7 @@ func (p *packagesPage) renderToolbar() {
 					})
 				})
 			})
-			ui.Button("导入 AUR 包").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
+			btn(p.a, ic.Download, "导入 AUR 包").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
 				p.a.prompt("导入 AUR 包", "输入要导入的 AUR 包名", "", func(pkgname string) {
 					pkgname = strings.TrimSpace(pkgname)
 					if pkgname == "" {
@@ -109,10 +109,10 @@ func (p *packagesPage) renderToolbar() {
 					})
 				})
 			})
-			ui.Button("新增").OnClick(func() {
+			btn(p.a, ic.Add, "新增").OnClick(func() {
 				p.a.pkgForm.openAdd(p.reload)
 			})
-			ui.Button(func() string {
+			btn(p.a, ic.Delete, func() string {
 				if n := p.chosen.Len(); n > 0 {
 					return fmt.Sprintf("批量删除 (%d)", n)
 				}
@@ -135,8 +135,8 @@ func (p *packagesPage) renderToolbar() {
 					p.a.dashP.reload()
 				})
 			})
-			ui.Button("清空选择").OnClick(func() { p.chosen.Clear() })
-			ui.Button("刷新").OnClick(p.reload)
+			btn(p.a, ic.Clear, "清空选择").OnClick(func() { p.chosen.Clear() })
+			btn(p.a, ic.Refresh, "刷新").OnClick(p.reload)
 		})
 		ui.Row().Style(sRowFill).Children(func() {
 			ui.Show(func() bool { return p.errMsg.Get() != "" }, func() {

@@ -48,3 +48,14 @@ func (s *SettingsService) SetSetting(key, value string) error {
 	}
 	return nil
 }
+
+// SetSettingWithMeta 新增设置项时登记描述与分类（已存在仅更新值），并失效缓存。
+func (s *SettingsService) SetSettingWithMeta(key, value, description, category string) error {
+	if err := s.Store.SetSettingWithMeta(key, value, description, category); err != nil {
+		return err
+	}
+	if s.Cache != nil {
+		s.Cache.Invalidate(cache.DomainSettings)
+	}
+	return nil
+}

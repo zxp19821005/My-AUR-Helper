@@ -19,7 +19,10 @@ Arch Linux AUR 助手，使用 **Go + [MyGo](https://mygo.run/) 原生 UI** 重�
 已完成 P4 打包与本机替换：
 
 - 版本 `0.2.0`：`./dev.sh build` 生成二进制/tar.gz/deb/rpm/PKGBUILD，`./dev.sh package` 用 `makepkg` 生成 Arch 安装包，`./dev.sh install` 安装到 `~/.local/my-aur-helper.app` 并替换旧 Tauri 版桌面入口
-- 真实旧库首次启动验证通过：迁移后 `software_info=2030`、`is_outdated=302` 与旧版一致，日志正常写入 `~/.config/com.zxp19821005.aur-helper/logs`
+- 真实旧库首次启动验证通过：迁移后 `software_info=2030`、`is_outdated=302` 与旧版一致，日志正常写入 `~/.config/my_aur_helper/logs`
+- 配置目录统一为 `~/.config/my_aur_helper/`（数据库、`logs/`、`cache/`、`tmp/`），启动时自动迁移旧设置中的日志/缓存目录路径
+- 使用内嵌 Lucide 图标（侧栏、页面标题、统计卡片与按钮），窗口显式设置 128×128 `_NET_WM_ICON` 以保证任务栏图标正常显示
+- 设置 → 显示设置新增按钮显示方式：仅显示图标 / 仅显示文字 / 图标和文字，保存后立即全局生效
 - 旧仓 `My-AUR-Helper-Tauri-Rust` README 归档说明已存在并指向本仓库
 
 详细验证结果见 [`docs/P4_REPORT.md`](docs/P4_REPORT.md)（此前阶段见 P0/P1/P2/P3 报告）。

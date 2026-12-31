@@ -107,7 +107,7 @@ func (p *cachePage) render() {
 		_ = p.items.Get()
 		_ = p.chosen.Len()
 		ui.Column().Style(sPage).Children(func() {
-			pageHeader("缓存管理", "pacman/paru/yay 缓存包记录、备份与缓存清理", nil)
+			pageHeader(ic.Cache, "缓存管理", "pacman/paru/yay 缓存包记录、备份与缓存清理", nil)
 			p.renderToolbar()
 			p.renderTable()
 			p.renderFooter()
@@ -155,7 +155,7 @@ func (p *cachePage) renderTable() {
 
 func (p *cachePage) renderFooter() {
 	ui.Row().Style(sRowFill).Children(func() {
-		ui.Button("上一页").Disabled(func() bool { return p.page.Get() <= 0 }).OnClick(func() {
+		btn(p.a, ic.PagePrev, "上一页").Disabled(func() bool { return p.page.Get() <= 0 }).OnClick(func() {
 			p.page.Update(func(v int) int {
 				if v > 0 {
 					return v - 1
@@ -166,7 +166,7 @@ func (p *cachePage) renderFooter() {
 		ui.Text(func() string {
 			return fmt.Sprintf("第 %d / %d 页", p.page.Get()+1, pageTotal(len(p.filtered()), p.pageSize.Get()))
 		})
-		ui.Button("下一页").Disabled(func() bool {
+		btn(p.a, ic.PageNext, "下一页").Disabled(func() bool {
 			return p.page.Get()+1 >= pageTotal(len(p.filtered()), p.pageSize.Get())
 		}).OnClick(func() { p.page.Update(func(v int) int { return v + 1 }) })
 		ui.Text(func() string {

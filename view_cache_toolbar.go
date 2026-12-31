@@ -15,7 +15,7 @@ import (
 func (p *cachePage) renderToolbar() {
 	ui.Column().Style(s.Of(s.Gap(6), s.Width(s.Fill))).Children(func() {
 		ui.Row().Style(sRowFill).Children(func() {
-			ui.Button("扫描所有缓存目录").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
+			btn(p.a, ic.Scan, "扫描所有缓存目录").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
 				c := ui.Current()
 				p.a.startTask(c, "扫描所有缓存目录…", func(ctx context.Context, report func(string, float64)) string {
 					files, err := service.ScanAllCacheDirs(p.a.st)
@@ -25,7 +25,7 @@ func (p *cachePage) renderToolbar() {
 					return fmt.Sprintf("扫描完成，共发现 %d 个缓存包", len(files))
 				})
 			})
-			ui.Button("扫描指定目录").OnClick(func() {
+			btn(p.a, ic.Scan, "扫描指定目录").OnClick(func() {
 				p.a.prompt("扫描指定缓存目录", "输入缓存目录或其直接子目录（绝对路径）", "", func(dir string) {
 					dir = strings.TrimSpace(dir)
 					if dir == "" {
@@ -43,7 +43,7 @@ func (p *cachePage) renderToolbar() {
 					p.a.showText(fmt.Sprintf("扫描结果（%d 个包文件）", len(files)), strings.Join(lines, "\n"))
 				})
 			})
-			ui.Button("清空记录").OnClick(func() {
+			btn(p.a, ic.ClearTable, "清空记录").OnClick(func() {
 				p.a.confirm("清空缓存记录", "确定清空 cache_software 表全部记录（不删除磁盘文件）？", func() {
 					n, err := p.a.st.ClearCacheSoftware()
 					if err != nil {
@@ -55,7 +55,7 @@ func (p *cachePage) renderToolbar() {
 					p.reload()
 				})
 			})
-			ui.Button("删除所选").OnClick(func() {
+			btn(p.a, ic.Delete, "删除所选").OnClick(func() {
 				entries := p.selectedEntries()
 				if len(entries) == 0 {
 					ui.Current().Toast("没有可删除的缓存记录")
@@ -76,7 +76,7 @@ func (p *cachePage) renderToolbar() {
 					p.reload()
 				})
 			})
-			ui.Button("备份新版到已有位置").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
+			btn(p.a, ic.Copy, "备份新版到已有位置").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
 				backupDir := service.ReadBackupDir(p.a.st)
 				c := ui.Current()
 				p.a.startTask(c, "备份缓存新版到已有位置…", func(ctx context.Context, report func(string, float64)) string {
@@ -88,7 +88,7 @@ func (p *cachePage) renderToolbar() {
 					return msg
 				})
 			})
-			ui.Button("备份所选到子目录").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
+			btn(p.a, ic.BackupTo, "备份所选到子目录").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
 				entries := p.selectedEntries()
 				if len(entries) == 0 {
 					ui.Current().Toast("没有可备份的缓存包")
@@ -112,7 +112,7 @@ func (p *cachePage) renderToolbar() {
 					})
 				})
 			})
-			ui.Button("缓存包信息").OnClick(func() {
+			btn(p.a, ic.Info, "缓存包信息").OnClick(func() {
 				entries := p.selectedEntries()
 				if len(entries) != 1 {
 					ui.Current().Toast("请选择一条缓存查看包信息")
@@ -125,7 +125,7 @@ func (p *cachePage) renderToolbar() {
 				}
 				p.a.showText("缓存包信息: "+entries[0].Filename, info)
 			})
-			ui.PrimaryButton("安装所选").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
+			primaryBtn(p.a, ic.Install, "安装所选").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
 				entries := p.selectedEntries()
 				if len(entries) == 0 {
 					ui.Current().Toast("没有可安装的缓存包")
@@ -159,14 +159,14 @@ func (p *cachePage) renderToolbar() {
 					})
 				})
 			})
-			ui.Button("刷新").OnClick(p.reload)
+			btn(p.a, ic.Refresh, "刷新").OnClick(p.reload)
 		})
 		ui.Row().Style(sRowFill).Children(func() {
 			ui.Show(func() bool { return p.errMsg.Get() != "" }, func() {
 				ui.Text(p.errMsg).Style(sDanger)
 			})
 			ui.Select(p.archF, p.archOptions()).Label("架构筛选").Style(s.Of(s.Width(120)))
-			ui.Button("清理免密命令").OnClick(func() {
+			btn(p.a, ic.Info, "清理免密命令").OnClick(func() {
 				ctx := context.Background()
 				sysCmd, err := service.GetCacheCleanupSudoersCommand(ctx)
 				if err != nil {
@@ -186,7 +186,7 @@ func (p *cachePage) renderToolbar() {
 				}
 				p.a.showText("缓存清理与免密命令", text)
 			})
-			ui.Button("清理系统缓存").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
+			btn(p.a, ic.FullCleanup, "清理系统缓存").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
 				p.a.confirm("清理系统缓存", "将执行 sudo find /var/cache/pacman/pkg/ -mindepth 1 -delete，删除全部系统缓存包文件，确定继续？", func() {
 					c := ui.Current()
 					p.a.startTask(c, "清理系统缓存…", func(ctx context.Context, report func(string, float64)) string {
@@ -198,7 +198,7 @@ func (p *cachePage) renderToolbar() {
 					})
 				})
 			})
-			ui.Button("清理自定义缓存").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
+			btn(p.a, ic.FullCleanup, "清理自定义缓存").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
 				p.a.confirm("清理自定义缓存", "将删除已启用自定义缓存目录中的包文件（跳过系统缓存目录），确定继续？", func() {
 					msg := service.CleanCustomCacheDirs(p.a.st)
 					ui.Current().Toast(msg)

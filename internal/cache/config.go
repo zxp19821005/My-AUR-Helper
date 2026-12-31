@@ -37,13 +37,13 @@ func DefaultConfig() Config {
 	}
 }
 
-// DefaultCacheDir 返回默认缓存写入目录：~/.config/com.zxp19821005.aur-helper/cache。
+// DefaultCacheDir 返回默认缓存写入目录：~/.config/my_aur_helper/cache。
 func DefaultCacheDir() string {
 	base, err := os.UserConfigDir()
 	if err != nil || base == "" {
 		base = "."
 	}
-	return filepath.Join(base, "com.zxp19821005.aur-helper", "cache")
+	return filepath.Join(base, "my_aur_helper", "cache")
 }
 
 // ConfigFromLookup 从键值查询函数读取配置；缺失/非法项回退默认值。

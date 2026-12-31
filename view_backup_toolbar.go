@@ -15,7 +15,7 @@ import (
 func (p *backupPage) renderToolbar() {
 	ui.Column().Style(s.Of(s.Gap(6), s.Width(s.Fill))).Children(func() {
 		ui.Row().Style(sRowFill).Children(func() {
-			ui.Button("扫描备份目录").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
+			btn(p.a, ic.Scan, "扫描备份目录").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
 				def := service.ReadBackupDir(p.a.st)
 				p.a.prompt("扫描备份目录", "输入要扫描的备份目录（绝对路径，需在 backup_dir 内）", def, func(dir string) {
 					dir = strings.TrimSpace(dir)
@@ -32,7 +32,7 @@ func (p *backupPage) renderToolbar() {
 					})
 				})
 			})
-			ui.Button("清空记录").OnClick(func() {
+			btn(p.a, ic.ClearTable, "清空记录").OnClick(func() {
 				p.a.confirm("清空备份记录", "确定清空 backup_software 表全部记录（不删除磁盘文件）？", func() {
 					n, err := service.ClearBackupSoftware(p.a.st)
 					if err != nil {
@@ -44,7 +44,7 @@ func (p *backupPage) renderToolbar() {
 					p.reload()
 				})
 			})
-			ui.Button("去重").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
+			btn(p.a, ic.Dedup, "去重").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
 				p.a.confirm("备份去重", "将删除每个包的旧版本文件（每个包保留最新版本），确定继续？", func() {
 					c := ui.Current()
 					p.a.startTask(c, "执行备份去重…", func(ctx context.Context, report func(string, float64)) string {
@@ -66,7 +66,7 @@ func (p *backupPage) renderToolbar() {
 					})
 				})
 			})
-			ui.Button("删除所选").OnClick(func() {
+			btn(p.a, ic.Delete, "删除所选").OnClick(func() {
 				entries := p.selectedEntries()
 				if len(entries) == 0 {
 					ui.Current().Toast("没有可删除的备份")
@@ -88,7 +88,7 @@ func (p *backupPage) renderToolbar() {
 					p.reload()
 				})
 			})
-			ui.Button("安装信息").OnClick(func() {
+			btn(p.a, ic.Info, "安装信息").OnClick(func() {
 				entries := p.selectedEntries()
 				if len(entries) != 1 {
 					ui.Current().Toast("请选择一条备份查看安装信息")
@@ -101,7 +101,7 @@ func (p *backupPage) renderToolbar() {
 				}
 				p.a.showText("安装信息: "+entries[0].Filename, info)
 			})
-			ui.PrimaryButton("安装所选").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
+			primaryBtn(p.a, ic.Install, "安装所选").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
 				entries := p.selectedEntries()
 				if len(entries) == 0 {
 					ui.Current().Toast("没有可安装的备份")
@@ -135,7 +135,7 @@ func (p *backupPage) renderToolbar() {
 					})
 				})
 			})
-			ui.Button("刷新").OnClick(p.reload)
+			btn(p.a, ic.Refresh, "刷新").OnClick(p.reload)
 		})
 		ui.Row().Style(sRowFill).Children(func() {
 			ui.Show(func() bool { return p.errMsg.Get() != "" }, func() {
