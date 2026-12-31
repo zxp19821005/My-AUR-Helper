@@ -4,9 +4,11 @@ Arch Linux AUR 助手，使用 **Go + [MyGo](https://mygo.run/) 原生 UI** 重�
 
 旧版 Tauri + Rust 实现已归档：<https://github.com/zxp19821005/My-AUR-Helper-Tauri-Rust>
 
-## 当前状态：P1 基础领域层完成
+## 当前状态：P2 检查器 / AUR / 代理 / 服务管线完成
 
 已完成 P1 移植：`internal/version`（版本比较/解析，T001–T051）、`internal/apperr`、`internal/model`、`internal/cache`（T124–T129）、`internal/store`（SQLite schema/迁移/CRUD/AUR 同步，T104–T123、T162–T164），并用旧库快照验证 2030 条记录只读兼容。
+
+已完成 P2 移植：`internal/httpclient`（T165–T166）、`internal/checker` 及 `internal/checker/github`（T052–T083）、`internal/aur`（RPC v5/元数据归档/PKGBUILD，T084–T103）、`internal/proxy`（T130–T138）、`internal/service`（AUR 同步链路、检查管线与缓存状态机、上游 URL 校验）；并用真实 GitHub Token 验证 GraphQL 批量查询 `r0` 非 null。
 
 P0 验证程序（读取旧库副本并展示软件列表）仍可运行：
 
@@ -47,4 +49,5 @@ go tool mygo build
 - [`docs/TEST_SEMANTICS.md`](docs/TEST_SEMANTICS.md)：旧版 167 个单元测试的行为基线
 - [`docs/P0_REPORT.md`](docs/P0_REPORT.md)：P0 验证结果与结论
 - [`docs/P1_REPORT.md`](docs/P1_REPORT.md)：P1 基础领域层移植与旧库兼容验证结果
+- [`docs/P2_REPORT.md`](docs/P2_REPORT.md)：P2 检查器/AUR/代理/服务管线移植与验证结果
 - [`legacy-db/README.md`](legacy-db/README.md)：脱敏旧库快照说明
