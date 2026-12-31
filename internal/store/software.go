@@ -188,8 +188,12 @@ func (s *Store) SearchSoftware(keyword string) ([]model.SoftwareInfo, error) {
 	return items, dbErr(rows.Err())
 }
 
-// UpdateSoftwareLanguage 兼容旧接口：写入单个语言 ID。
+// UpdateSoftwareLanguage 兼容旧接口：写入单个语言 ID（统一存为 JSON 数组，nil 清空）。
 func (s *Store) UpdateSoftwareLanguage(softwareID int64, languageID *int64) error {
-	_, err := s.db.Exec("UPDATE software_info SET language_id=?1 WHERE software_id=?2", languageID, softwareID)
+	ids := []int64{}
+	if languageID != nil {
+		ids = []int64{*languageID}
+	}
+	_, err := s.db.Exec("UPDATE software_info SET language_id=?1 WHERE software_id=?2", marshalLanguageIDs(ids), softwareID)
 	return dbErr(err)
 }

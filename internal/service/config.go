@@ -62,3 +62,11 @@ func aurBatchInterval(st *store.Store) int {
 func aurUseArchive(st *store.Store) bool {
 	return settingBool(st, "aur_use_metadata_archive", true)
 }
+
+// settingString 读取字符串设置项，缺失或为空时返回默认值。
+func settingString(st *store.Store, key, def string) string {
+	if v, ok := st.GetSettingValue(key); ok && v != "" {
+		return v
+	}
+	return def
+}

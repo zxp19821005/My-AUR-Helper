@@ -1,0 +1,247 @@
+// app.go 定义应用状态、领域服务集合、路由注册、全局对话框与异步任务调度。
+package main
+
+import (
+	"context"
+	"strings"
+	"sync"
+
+	"github.com/egoist/mygo/ui"
+
+	"github.com/zxp19821005/My-AUR-Helper/internal/cache"
+	"github.com/zxp19821005/My-AUR-Helper/internal/service"
+	"github.com/zxp19821005/My-AUR-Helper/internal/store"
+)
+
+// app 持有窗口界面用到的全部状态与领域服务。
+type app struct {
+	dbPath   string
+	st       *store.Store
+	cacheMgr *cache.Manager
+
+	sw      *service.SoftwareService
+	dash    *service.DashboardService
+	setSvc  *service.SettingsService
+	enums   *service.EnumService
+	mem     *service.MemoryCacheService
+	logs    *service.LogService
+	proxy   *service.ProxyService
+	upd     *service.SoftwareUpdateService
+	syncSvc *service.SyncService
+	chk     *service.CheckService
+
+	router *ui.Router
+	page   *ui.Signal[string]
+	dark   *ui.Signal[bool]
+
+	running  *ui.Signal[bool]
+	progress *ui.Signal[float64]
+	taskText *ui.Signal[string]
+	cancelMu sync.Mutex
+	cancelFn context.CancelFunc
+
+	confirmOpen   *ui.Signal[bool]
+	confirmTitle  *ui.Signal[string]
+	confirmMsg    *ui.Signal[string]
+	confirmAction func()
+
+	promptOpen   *ui.Signal[bool]
+	promptTitle  *ui.Signal[string]
+	promptHint   *ui.Signal[string]
+	promptValue  *ui.Signal[string]
+	promptAction func(string)
+
+	textOpen    *ui.Signal[bool]
+	textTitle   *ui.Signal[string]
+	textContent *ui.Signal[string]
+
+	dashP   *dashboardPage
+	pkgP    *packagesPage
+	pkgForm *pkgFormState
+	detailP *detailPage
+	updP    *updatesPage
+	backupP *backupPage
+	cacheP  *cachePage
+	proxyP  *proxyPage
+	setP    *settingsPage
+	licP    *licensePage
+	langP   *languagePage
+	logP    *logsPage
+}
+
+// newApp 组装服务与页面状态；缓存管理器可为 nil（测试时禁用缓存）。
+func newApp(st *store.Store, dbPath string, cacheMgr *cache.Manager) *app {
+	a := &app{
+		dbPath: dbPath, st: st, cacheMgr: cacheMgr,
+		sw: service.NewSoftwareService(st), dash: &service.DashboardService{Store: st},
+		setSvc: &service.SettingsService{Store: st, Cache: cacheMgr},
+		enums:  &service.EnumService{Store: st, Cache: cacheMgr},
+		mem:    &service.MemoryCacheService{Manager: cacheMgr},
+		logs:   &service.LogService{Store: st}, proxy: service.NewProxyService(st),
+		upd: service.NewSoftwareUpdateService(st), syncSvc: service.NewSyncService(st),
+		chk:  service.NewCheckService(st),
+		page: ui.NewSignal("/"), dark: ui.NewSignal(true),
+		running: ui.NewSignal(false), progress: ui.NewSignal(0.0), taskText: ui.NewSignal("就绪"),
+		confirmOpen: ui.NewSignal(false), confirmTitle: ui.NewSignal(""), confirmMsg: ui.NewSignal(""),
+		promptOpen: ui.NewSignal(false), promptTitle: ui.NewSignal(""), promptHint: ui.NewSignal(""),
+		promptValue: ui.NewSignal(""),
+		textOpen:    ui.NewSignal(false), textTitle: ui.NewSignal(""), textContent: ui.NewSignal(""),
+	}
+	a.router = ui.NewRouter("/")
+	a.router.Transition = ui.PageNone
+	a.dashP = newDashboardPage(a)
+	a.pkgP = newPackagesPage(a)
+	a.pkgForm = newPkgForm(a)
+	a.detailP = newDetailPage(a)
+	a.updP = newUpdatesPage(a)
+	a.backupP = newBackupPage(a)
+	a.cacheP = newCachePage(a)
+	a.proxyP = newProxyPage(a)
+	a.setP = newSettingsPage(a)
+	a.licP = newLicensePage(a)
+	a.langP = newLanguagePage(a)
+	a.logP = newLogsPage(a)
+	a.reloadRoute("/")
+	return a
+}
+
+// view 是主窗口视图函数（只执行一次）。
+func (a *app) view() {
+	ui.Row().Style(sRoot).Children(func() {
+		a.sidebar()
+		a.syncPageSignal()
+		ui.Column().Style(sPage).Children(func() {
+			a.router.View(func(r *ui.Route) {
+				switch {
+				case r.Match("/"):
+					r.Title("仪表盘")
+					a.dashP.render()
+				case r.Match("/packages"):
+					r.Title("软件管理")
+					a.pkgP.render()
+				case r.Match("/packages/{pkgname}"):
+					r.Title("软件详情")
+					a.detailP.render(r.Param("pkgname"))
+				case r.Match("/updates"):
+					r.Title("软件更新")
+					a.updP.render()
+				case r.Match("/backup"):
+					r.Title("备份管理")
+					a.backupP.render()
+				case r.Match("/cache"):
+					r.Title("缓存管理")
+					a.cacheP.render()
+				case r.Match("/proxy"):
+					r.Title("代理设置")
+					a.proxyP.render()
+				case r.Match("/settings"):
+					r.Title("设置")
+					a.setP.render()
+				case r.Match("/licenses"):
+					r.Title("许可证管理")
+					a.licP.render()
+				case r.Match("/languages"):
+					r.Title("编程语言管理")
+					a.langP.render()
+				case r.Match("/logs"):
+					r.Title("日志查看")
+					a.logP.render()
+				default:
+					ui.Text("页面不存在")
+				}
+			})
+			a.taskBar()
+		})
+	})
+	a.renderDialogs()
+	a.pkgForm.render()
+}
+
+// renderDialogs 渲染全局确认/输入/文本对话框。
+
+// confirm 打开通用确认对话框。
+
+// prompt 打开通用单行输入对话框。
+
+// showText 打开长文本展示对话框（sudoers 命令、diff 等）。
+
+// startTask 在后台执行长任务，主线程只通过 c.Post 更新进度信号与 toast。
+func (a *app) startTask(c *ui.Context, title string, work func(ctx context.Context, report func(msg string, frac float64)) string) {
+	if a.running.Peek() {
+		c.Toast("已有任务在运行，请等待完成或取消")
+		return
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	a.cancelMu.Lock()
+	a.cancelFn = cancel
+	a.cancelMu.Unlock()
+	a.running.Set(true)
+	a.progress.Set(0)
+	a.taskText.Set(title)
+	path := a.router.Path()
+	go func() {
+		defer cancel()
+		msg := work(ctx, func(m string, frac float64) {
+			c.Post(func() {
+				a.progress.Set(frac)
+				a.taskText.Set(m)
+			})
+		})
+		c.Post(func() {
+			a.running.Set(false)
+			a.progress.Set(1)
+			a.taskText.Set(msg)
+			a.cancelMu.Lock()
+			a.cancelFn = nil
+			a.cancelMu.Unlock()
+			c.Toast(msg)
+			a.reloadRoute(path)
+		})
+	}()
+}
+
+// stopTask 取消正在运行的任务。
+func (a *app) stopTask() {
+	a.cancelMu.Lock()
+	fn := a.cancelFn
+	a.cancelMu.Unlock()
+	if fn != nil {
+		fn()
+	}
+}
+
+// reloadRoute 按当前路径刷新对应页面的数据。
+func (a *app) reloadRoute(path string) {
+	switch {
+	case path == "/" || path == "":
+		a.dashP.reload()
+	case path == "/packages":
+		a.pkgP.reload()
+	case strings.HasPrefix(path, "/packages/"):
+		a.detailP.reload(strings.TrimPrefix(path, "/packages/"))
+	case path == "/updates":
+		a.updP.reload()
+	case path == "/backup":
+		a.backupP.reload()
+	case path == "/cache":
+		a.cacheP.reload()
+	case path == "/proxy":
+		a.proxyP.reload()
+	case path == "/settings":
+		a.setP.reload()
+	case path == "/licenses":
+		a.licP.reload()
+	case path == "/languages":
+		a.langP.reload()
+	case path == "/logs":
+		a.logP.reload()
+	}
+}
+
+// routeBase 将详情路径映射到侧栏导航项。
+func routeBase(path string) string {
+	if strings.HasPrefix(path, "/packages/") {
+		return "/packages"
+	}
+	return path
+}

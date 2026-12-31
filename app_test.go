@@ -1,94 +1,295 @@
-// app_test.go 使用 MyGo 的无窗口 Tester 验证筛选、分页、多选与详情弹窗可测试性。
+// app_test.go 使用 MyGo 无窗口 Tester 验证各页面渲染与核心交互（真实 service + 内存 SQLite）。
 package main
 
 import (
-	"fmt"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+
+	"github.com/zxp19821005/My-AUR-Helper/internal/model"
+	"github.com/zxp19821005/My-AUR-Helper/internal/store"
 )
 
-// syntheticItems 构造 120 条假数据，避免测试依赖真实旧库。
-func syntheticItems() []Software {
-	items := make([]Software, 0, 120)
-	for i := 1; i <= 120; i++ {
-		items = append(items, Software{
-			ID:              int64(i),
-			Pkgname:         fmt.Sprintf("pkg-%03d-bin", i),
-			AurVersion:      fmt.Sprintf("1.0.%d-1", i),
-			UpstreamVersion: fmt.Sprintf("1.0.%d", i),
-			PackageTypeID:   2,
-			CheckerTypeID:   2,
-			Outdated:        i%7 == 0,
-			Pkgdesc:         fmt.Sprintf("demo package %d", i),
-		})
+func newTestApp(t *testing.T) (*app, *store.Store) {
+	t.Helper()
+	st, err := store.Open(":memory:")
+	if err != nil {
+		t.Fatalf("打开内存数据库失败: %v", err)
 	}
-	return items
-}
-
-func TestViewFilterAndPagination(t *testing.T) {
-	a := newApp("/tmp/fake.db", syntheticItems(), nil)
-	tt := ui.NewTester(a.view, 1200, 800)
-
-	// 初始状态：120 条、每页 50 行，共 3 页。
-	if !tt.HasText("第 1 / 3 页") {
-		t.Fatalf("缺少首页页码文本，实际文本: %v", tt.Texts())
+	if err := st.Initialize(); err != nil {
+		t.Fatalf("初始化失败: %v", err)
 	}
-	if got := len(a.pageSlice(a.filteredSorted(), 0)); got != 50 {
-		t.Fatalf("首页应有 50 行，实际 %d", got)
-	}
-
-	// 翻到下一页。
-	if err := tt.Click("下一页"); err != nil {
+	t.Cleanup(func() { _ = st.Close() })
+	up := "https://github.com/acme/demo"
+	sid, err := st.InsertSoftware(&model.SoftwareInfo{
+		Pkgname: "demo-bin", UpstreamURL: &up, PackageTypeID: model.PackageBinary,
+		CheckerTypeID: model.CheckerGitHubAPI, AutoCheckEnabled: true,
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
-	if !tt.HasText("第 2 / 3 页") {
-		t.Fatalf("翻页后页码不正确，实际文本: %v", tt.Texts())
+	if err := st.UpdateSoftwareOutdated(sid, true); err != nil {
+		t.Fatal(err)
 	}
+	aurVer := "1.0.0-1"
+	desc := "演示软件包"
+	if err := st.UpsertAurInfo(&model.AurInfo{SoftwareID: sid, AurVersion: &aurVer, Pkgdesc: &desc}); err != nil {
+		t.Fatal(err)
+	}
+	upVer := "v2.0.0"
+	if err := st.UpsertUpstreamInfo(&model.UpstreamInfo{SoftwareID: sid, UpstreamVersion: &upVer}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.InsertSoftware(&model.SoftwareInfo{
+		Pkgname: "alpha", PackageTypeID: model.PackageCompiled, CheckerTypeID: model.CheckerManual,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.InsertBackupSoftware(&model.BackupSoftware{
+		Name: "demo-bin", Filename: "demo-bin-1.0.0-1-x86_64.pkg.tar.zst",
+		Pkgver: "1.0.0", Pkgrel: "1", Arch: "x86_64", FullPath: "/tmp/demo-bin-1.0.0-1-x86_64.pkg.tar.zst",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.InsertCacheSoftware(&model.CacheSoftware{
+		Name: "demo-bin", Filename: "demo-bin-1.0.0-1-x86_64.pkg.tar.zst",
+		Pkgver: "1.0.0", Pkgrel: "1", Arch: "x86_64", CacheDirectory: "/tmp",
+		FullPath: "/tmp/demo-bin-1.0.0-1-x86_64.pkg.tar.zst",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.InsertProxy(&model.ProxyInfo{
+		ProxyName: "demo-proxy", ProxyType: model.ProxyDownload, URL: "http://127.0.0.1:7890", IsActive: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	a := newApp(st, "/tmp/test.db", nil)
+	return a, st
+}
 
-	// 搜索过滤后重置页码并缩小结果集。
-	a.setQuery("pkg-001")
-	if got := len(a.filteredSorted()); got != 1 {
-		t.Fatalf("过滤 pkg-001 应得 1 条，实际 %d", got)
+func TestDashboardViewAndNavigation(t *testing.T) {
+	a, _ := newTestApp(t)
+	tt := ui.NewTester(a.view, 1400, 950)
+	if !tt.HasText("仪表盘") || !tt.HasText("软件总数") || !tt.HasText("需更新") {
+		t.Fatalf("仪表盘内容缺失: %v", tt.Texts())
 	}
-	if a.page.Peek() != 0 {
-		t.Fatalf("过滤后页码应重置为 0，实际 %d", a.page.Peek())
+	if !tt.HasText("2") {
+		t.Fatalf("应显示软件总数 2: %v", tt.Texts())
+	}
+	if err := tt.Click("软件管理"); err != nil {
+		t.Fatalf("点击侧栏软件管理失败: %v", err)
+	}
+	tt.Frame()
+	if !tt.HasText("共 2 条") {
+		t.Fatalf("软件管理页未显示 2 条: %v", tt.Texts())
 	}
 }
 
-func TestViewSelectionAndDetailDialog(t *testing.T) {
-	a := newApp("/tmp/fake.db", syntheticItems(), nil)
-	tt := ui.NewTester(a.view, 1200, 800)
-
-	// 多选集合与 Table 的 Toggles 联动：点击行应切换勾选。
-	a.chosen.Add(a.items[0].ID)
-	a.chosen.Add(a.items[1].ID)
-	if a.chosen.Len() != 2 {
-		t.Fatalf("期望选中 2 行，实际 %d", a.chosen.Len())
-	}
-	if got := len(a.targets()); got != 2 {
-		t.Fatalf("检查目标应取所选 2 个，实际 %d", got)
-	}
-
-	// 详情弹窗。
-	v := a.items[0]
-	a.detail.Set(&v)
+func TestPackagesSearchAndDetail(t *testing.T) {
+	a, st := newTestApp(t)
+	tt := ui.NewTester(a.view, 1400, 950)
 	tt.Frame()
-	if !tt.HasText("软件详情") || !tt.HasText("pkg-001-bin") {
-		t.Fatalf("详情弹窗未显示，文本: %v", tt.Texts())
+	a.router.Push("/packages")
+	tt.Frame()
+	if !tt.HasText("demo-bin") || !tt.HasText("alpha") {
+		t.Fatalf("软件列表未渲染: %v", tt.Texts())
+	}
+	a.pkgP.query.Set("demo")
+	tt.Frame()
+	if !tt.HasText("共 1 条") {
+		t.Fatalf("搜索过滤后应为 1 条: %v", tt.Texts())
+	}
+	a.router.Push("/packages/demo-bin")
+	tt.Frame()
+	for _, want := range []string{"软件详情", "基本信息", "检查状态", "版本信息", "许可证与语言"} {
+		if !tt.HasText(want) {
+			t.Fatalf("详情页缺少 %q: %v", want, tt.Texts())
+		}
+	}
+	if !tt.HasText("1.0.0-1") || !tt.HasText("v2.0.0") {
+		t.Fatalf("详情版本未显示: %v", tt.Texts())
+	}
+	// 状态行保存：关闭自动检查
+	a.detailP.autoCheck.Set(false)
+	tt.Frame()
+	if err := tt.Click("保存状态"); err != nil {
+		t.Fatalf("点击保存状态失败: %v", err)
+	}
+	tt.Frame()
+	sw, err := st.GetSoftwareByName("demo-bin")
+	if err != nil || sw == nil {
+		t.Fatal(err)
+	}
+	if sw.AutoCheckEnabled {
+		t.Fatal("保存状态后 auto_check_enabled 应为 false")
+	}
+	if !sw.IsOutdated {
+		t.Fatal("保存状态不应清掉 is_outdated")
+	}
+}
+
+func TestPkgFormAddAndEdit(t *testing.T) {
+	a, st := newTestApp(t)
+	tt := ui.NewTester(a.view, 1400, 950)
+	a.pkgForm.openAdd(nil)
+	tt.Frame()
+	if !tt.HasText("新增软件包") {
+		t.Fatalf("新增对话框未打开: %v", tt.Texts())
+	}
+	a.pkgForm.pkgname.Set("form-added")
+	if err := tt.Click("保存"); err != nil {
+		t.Fatalf("点击保存失败: %v", err)
+	}
+	tt.Frame()
+	sw, err := st.GetSoftwareByName("form-added")
+	if err != nil || sw == nil {
+		t.Fatalf("表单新增未写入: %v", err)
+	}
+	// 编辑已有包
+	a.pkgForm.openEdit("form-added", nil)
+	tt.Frame()
+	if !tt.HasText("编辑软件包") {
+		t.Fatalf("编辑对话框未打开: %v", tt.Texts())
+	}
+	a.pkgForm.upstreamURL.Set("https://github.com/acme/form")
+	if err := tt.Click("保存"); err != nil {
+		t.Fatalf("点击保存失败: %v", err)
+	}
+	tt.Frame()
+	sw, _ = st.GetSoftwareByName("form-added")
+	if sw == nil || sw.UpstreamURL == nil || *sw.UpstreamURL != "https://github.com/acme/form" {
+		t.Fatalf("编辑未保存: %+v", sw)
+	}
+}
+
+func TestSettingsDraftSaveReset(t *testing.T) {
+	a, st := newTestApp(t)
+	tt := ui.NewTester(a.view, 1400, 950)
+	tt.Frame()
+	a.router.Push("/settings")
+	tt.Frame()
+	if !tt.HasText("设置") || !tt.HasText("常规") {
+		t.Fatalf("设置页未渲染: %v", tt.Texts())
+	}
+	draft := a.setP.draft("show_tray_icon")
+	if draft.Peek() != "true" {
+		t.Fatalf("草稿初值不符: %q", draft.Peek())
+	}
+	draft.Set("false")
+	tt.Frame()
+	if err := tt.Click("保存"); err != nil {
+		t.Fatalf("点击保存失败: %v", err)
+	}
+	tt.Frame()
+	if v, _ := st.GetSettingValue("show_tray_icon"); v != "false" {
+		t.Fatalf("保存后应为 false，实际 %q", v)
+	}
+	draft.Set("true")
+	tt.Frame()
+	if err := tt.Click("重置"); err != nil {
+		t.Fatalf("点击重置失败: %v", err)
+	}
+	tt.Frame()
+	if draft.Peek() != "false" {
+		t.Fatalf("重置后应回退到上次保存值 false，实际 %q", draft.Peek())
+	}
+}
+
+func TestBackupCacheProxyPages(t *testing.T) {
+	a, _ := newTestApp(t)
+	tt := ui.NewTester(a.view, 1400, 950)
+	tt.Frame()
+	a.router.Push("/backup")
+	tt.Frame()
+	if !tt.HasText("备份管理") || !tt.HasText("demo-bin-1.0.0-1-x86_64.pkg.tar.zst") {
+		t.Fatalf("备份页未渲染: %v", tt.Texts())
+	}
+	a.router.Push("/cache")
+	tt.Frame()
+	if !tt.HasText("缓存管理") || !tt.HasText("demo-bin-1.0.0-1-x86_64.pkg.tar.zst") {
+		t.Fatalf("缓存页未渲染: %v", tt.Texts())
+	}
+	a.router.Push("/proxy")
+	tt.Frame()
+	if !tt.HasText("代理设置") || !tt.HasText("demo-proxy") {
+		t.Fatalf("代理页未渲染: %v", tt.Texts())
+	}
+}
+
+func TestLicenseLanguageLogsPages(t *testing.T) {
+	a, _ := newTestApp(t)
+	tt := ui.NewTester(a.view, 1400, 950)
+	tt.Frame()
+	a.router.Push("/licenses")
+	tt.Frame()
+	if !tt.HasText("许可证管理") || !tt.HasText("MIT") {
+		t.Fatalf("许可证页未渲染: %v", tt.Texts())
+	}
+	a.router.Push("/languages")
+	tt.Frame()
+	if !tt.HasText("编程语言管理") || !tt.HasText("Rust") {
+		t.Fatalf("语言页未渲染: %v", tt.Texts())
+	}
+	a.router.Push("/logs")
+	tt.Frame()
+	if !tt.HasText("日志查看") {
+		t.Fatalf("日志页未渲染: %v", tt.Texts())
+	}
+}
+
+func TestUpdatesPagePreviewAndApply(t *testing.T) {
+	a, st := newTestApp(t)
+	root := t.TempDir()
+	if err := st.SetSetting("aur_packages_dir", root); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(root, "demo-bin")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "PKGBUILD"), []byte("pkgname=demo-bin\npkgver=1.0.0\npkgrel=2\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	tt := ui.NewTester(a.view, 1400, 950)
+	tt.Frame()
+	a.router.Push("/updates")
+	tt.Frame()
+	if !tt.HasText("软件更新") || !tt.HasText("demo-bin") || !tt.HasText("待写回") {
+		t.Fatalf("更新页未渲染: %v", tt.Texts())
+	}
+	if err := tt.Click("预览 diff"); err != nil {
+		t.Fatalf("点击预览失败: %v", err)
+	}
+	tt.Frame()
+	if !tt.HasText("PKGBUILD 更新预览（dry-run，未写盘）") || !tt.HasText("+ pkgver=2.0.0") {
+		t.Fatalf("预览对话框未显示 diff: %v", tt.Texts())
 	}
 	if err := tt.Click("关闭"); err != nil {
-		t.Fatal(err)
+		t.Fatalf("关闭预览失败: %v", err)
 	}
-	tt.Frame()
-	if a.detail.Peek() != nil {
-		t.Fatal("点击关闭后详情信号应为 nil")
+	// 直接调用应用写回并验证文件
+	res := a.upd.ApplySoftwareUpdates([]string{"demo-bin"})
+	if len(res) != 1 || !res[0].Success {
+		t.Fatalf("应用写回失败: %+v", res)
+	}
+	raw, _ := os.ReadFile(filepath.Join(dir, "PKGBUILD"))
+	if string(raw) != "pkgname=demo-bin\npkgver=2.0.0\npkgrel=1\n" {
+		t.Fatalf("写回内容不符: %q", raw)
 	}
 }
 
-func TestLongTaskProgressAndCancel(t *testing.T) {
-	a := newApp("/tmp/fake.db", syntheticItems(), nil)
-	if got := a.pageCount(120); got != 3 {
-		t.Fatalf("pageCount(120)=%d, want 3", got)
+func TestUpdatesConfigError(t *testing.T) {
+	a, st := newTestApp(t)
+	if err := st.SetSetting("aur_packages_dir", ""); err != nil {
+		t.Fatal(err)
+	}
+	tt := ui.NewTester(a.view, 1400, 950)
+	tt.Frame()
+	a.router.Push("/updates")
+	tt.Frame()
+	if !tt.HasText("AUR 文件目录未配置") {
+		t.Fatalf("未配置目录应显示配置错误: %v", tt.Texts())
 	}
 }

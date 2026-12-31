@@ -4,24 +4,19 @@ Arch Linux AUR 助手，使用 **Go + [MyGo](https://mygo.run/) 原生 UI** 重�
 
 旧版 Tauri + Rust 实现已归档：<https://github.com/zxp19821005/My-AUR-Helper-Tauri-Rust>
 
-## 当前状态：P2 检查器 / AUR / 代理 / 服务管线完成
+## 当前状态：P3 页面替换与数据兼容完成
 
-已完成 P1 移植：`internal/version`（版本比较/解析，T001–T051）、`internal/apperr`、`internal/model`、`internal/cache`（T124–T129）、`internal/store`（SQLite schema/迁移/CRUD/AUR 同步，T104–T123、T162–T164），并用旧库快照验证 2030 条记录只读兼容。
+已完成 P1 基础领域层：`internal/version`（T001–T051）、`internal/apperr`、`internal/model`、`internal/cache`（T124–T129）、`internal/store`（SQLite schema/迁移/CRUD/AUR 同步，T104–T123、T162–T164）。
 
-已完成 P2 移植：`internal/httpclient`（T165–T166）、`internal/checker` 及 `internal/checker/github`（T052–T083）、`internal/aur`（RPC v5/元数据归档/PKGBUILD，T084–T103）、`internal/proxy`（T130–T138）、`internal/service`（AUR 同步链路、检查管线与缓存状态机、上游 URL 校验）；并用真实 GitHub Token 验证 GraphQL 批量查询 `r0` 非 null。
+已完成 P2 检查器/同步管线：`internal/httpclient`（T165–T166）、`internal/checker`（含 `github` GraphQL/asset/缓存，T052–T083）、`internal/aur`（T084–T103）、`internal/proxy`（T130–T138）、`internal/service`（AUR 同步、检查管线、上游 URL 校验）。
 
-P0 验证程序（读取旧库副本并展示软件列表）仍可运行：
+已完成 P3 原生 UI 与全部领域服务：
 
-- 2030 条真实软件记录的只读加载与虚拟化表格（每页 50 行、排序、多选）
-- 搜索过滤与分页
-- 软件详情弹窗（`ui.DialogFor`）
-- 长任务进度条与取消（`ui.Context.Post` 跨线程更新）
-- 深色/浅色主题切换
-- 系统托盘与关闭到托盘
-- 中文输入法测试输入框
-- 无窗口 UI 测试（`ui.NewTester`）
+- 页面（MyGo 原生 UI）：仪表盘（聚合统计/更新占比/维护工具）、软件管理（虚拟表格/筛选/分页/多选/检查/同步/导入/删除）、软件详情（描述→上游→依赖→语言 → 状态行 → 侧卡片 → 工具栏）、软件更新（预览 diff + 写回 PKGBUILD）、备份管理（扫描/去重/删除/安装 + sudoers 检测）、缓存管理（扫描/备份/清理/安装）、代理设置（抓取/解析/测试/编辑）、设置（分类草稿保存/重置、令牌脱敏、日志与内存缓存）、许可证管理（SPDX 同步）、编程语言管理、日志查看
+- 数据兼容：直接打开旧库并迁移，`list_software_view` 返回 2030 条，`is_outdated=1` 数量与旧版一致（302）
+- 无窗口 UI 测试（`ui.NewTester`）覆盖各页面渲染与核心交互，并含旧库副本端到端测试
 
-详细验证结果与待人工确认项见 [`docs/P0_REPORT.md`](docs/P0_REPORT.md)。
+详细验证结果见 [`docs/P3_REPORT.md`](docs/P3_REPORT.md)（此前阶段见 P0/P1/P2 报告）。
 
 ## 运行
 
@@ -50,4 +45,5 @@ go tool mygo build
 - [`docs/P0_REPORT.md`](docs/P0_REPORT.md)：P0 验证结果与结论
 - [`docs/P1_REPORT.md`](docs/P1_REPORT.md)：P1 基础领域层移植与旧库兼容验证结果
 - [`docs/P2_REPORT.md`](docs/P2_REPORT.md)：P2 检查器/AUR/代理/服务管线移植与验证结果
+- [`docs/P3_REPORT.md`](docs/P3_REPORT.md)：P3 MyGo 页面替换、88 命令覆盖对照与旧库兼容验证
 - [`legacy-db/README.md`](legacy-db/README.md)：脱敏旧库快照说明
