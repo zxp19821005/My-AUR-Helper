@@ -117,14 +117,6 @@ func optionID[T any](opts []struct {
 	return fallback
 }
 
-func pkgTypeLabels() []string {
-	out := make([]string, len(pkgTypeOptions))
-	for i, o := range pkgTypeOptions {
-		out[i] = o.label
-	}
-	return out
-}
-
 func checkerLabels() []string {
 	out := make([]string, len(checkerOptions))
 	for i, o := range checkerOptions {
@@ -133,10 +125,67 @@ func checkerLabels() []string {
 	return out
 }
 
+// pkgFormChipStyle 是单选/复选胶囊的公共样式（透明底、圆角、悬停反馈）。
+func pkgFormChipStyle(active func() bool) s.Attr {
+	return s.Of(
+		s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(6),
+		s.Padding(5, 10), s.Radius(6), s.Cursor(s.CursorPointer), s.BorderWidth(1),
+		s.Dynamic(func() s.Attr {
+			if active() {
+				return s.Of(s.BorderColor(s.Palette.Accent), s.Background(s.Palette.SurfacePressed))
+			}
+			return s.Of(s.BorderColor(s.Palette.Border), s.Background(s.Transparent))
+		}),
+		s.Hover(s.Background(s.Palette.SurfaceHover)),
+	)
+}
+
+// pkgFormRadioChip 绘制单选胶囊（用于包类型与检查器）。
+func pkgFormRadioChip(label string, active func() bool, onClick func()) ui.Element {
+	chip := ui.Box().Style(pkgFormChipStyle(active)).OnClick(onClick)
+	chip.Children(func() {
+		ui.Text(label).Style(s.Of(s.FontSize(13), s.Dynamic(func() s.Attr {
+			if active() {
+				return s.TextColor(s.Palette.Accent)
+			}
+			return s.TextColor(s.Palette.Text)
+		})))
+	})
+	return chip
+}
+
+// pkgFormCheckChip 绘制带自绘复选框的胶囊（用于检查选项）。
+func pkgFormCheckChip(label string, checked func() bool, onToggle func()) ui.Element {
+	chip := ui.Box().Style(pkgFormChipStyle(checked)).OnClick(onToggle)
+	chip.Children(func() {
+		mark := ui.Box().Style(s.Of(s.Width(16), s.Height(16), s.Radius(4), s.NoShrink(true),
+			s.Align(s.Center), s.Justify(s.Center), s.Dynamic(func() s.Attr {
+				if checked() {
+					return s.Of(s.Background(s.Palette.Accent), s.BorderWidth(0))
+				}
+				return s.Of(s.Background(s.Transparent), s.BorderWidth(1.5), s.BorderColor(s.Palette.TextMuted))
+			})))
+		mark.Children(func() {
+			ui.Show(func() bool { return checked() }, func() {
+				ui.Icon(ic.Check).Style(s.Of(s.Width(11), s.Height(11), s.TextColor(s.Palette.AccentText)))
+			})
+		})
+		ui.Text(label).Style(s.Of(s.FontSize(13), s.Dynamic(func() s.Attr {
+			if checked() {
+				return s.TextColor(s.Palette.Accent)
+			}
+			return s.TextColor(s.Palette.Text)
+		})))
+	})
+	return chip
+}
+
+var pkgFormChipsRow = s.Of(s.Direction(s.Horizontal), s.Gap(8), s.Wrap(true), s.Align(s.Center), s.Width(s.Fill))
+
 func (f *pkgFormState) render() {
 	ui.Dialog(f.open, func(panel ui.Element) {
 		panel.Label("软件包")
-		panel.Style(s.Of(s.Width(520)))
+		panel.Style(s.Of(s.Width(640)))
 		ui.Text(func() string {
 			if f.editing.Get() {
 				return "编辑软件包"
@@ -145,18 +194,45 @@ func (f *pkgFormState) render() {
 		}).Style(sTitle)
 		ui.Form(func() {
 			ui.Field("包名", func() {
-				ui.TextInput(f.pkgname).Disabled(func() bool { return f.editing.Get() })
-			}).Description("AUR 包名，例如 electron-bin")
-			ui.Field("上游地址", func() { ui.TextInput(f.upstreamURL) }).Description("GitHub / Gitee / GitLab 等仓库或发布页 URL")
-			ui.Field("包类型", func() { ui.Select(f.pkgType, pkgTypeLabels()) })
-			ui.Field("检查器", func() { ui.Select(f.checker, checkerLabels()) })
-			ui.Field("版本提取正则", func() { ui.TextInput(f.regex) }).Description("可选：tag 正则或 release 资产文件名正则")
-			ui.Fieldset("检查选项", func() {
-				ui.Field("需更新", func() { ui.Switch(f.outdated, "") })
-				ui.Field("自动检查", func() { ui.Switch(f.autoCheck, "") })
-				ui.Field("测试版本", func() { ui.Switch(f.testVersion, "") })
-				ui.Field("二进制文件", func() { ui.Switch(f.binaryFiles, "") })
-				ui.Field("跳过上游检查", func() { ui.Switch(f.skipCheck, "") })
+				ui.Show(func() bool { return f.editing.Get() }, func() {
+					ui.Row().Style(s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Padding(5, 0))).Selectable().Children(func() {
+						ui.Text(f.pkgname).Style(s.Of(s.FontSize(15), s.FontWeight(s.Bold), s.TextColor(s.Palette.Accent)))
+					})
+				})
+				ui.Show(func() bool { return !f.editing.Get() }, func() {
+					ui.TextInput(f.pkgname).Placeholder("AUR 包名，例如 electron-bin")
+				})
+			})
+			ui.Field("上游地址", func() {
+				ui.TextInput(f.upstreamURL).Placeholder("https://...")
+			}).Description("GitHub / Gitee / GitLab 等仓库或发布页 URL")
+			ui.Field("包类型", func() {
+				ui.Row().Style(pkgFormChipsRow).Children(func() {
+					for _, opt := range pkgTypeOptions {
+						opt := opt
+						pkgFormRadioChip(opt.label, func() bool { return f.pkgType.Get() == opt.label }, func() { f.pkgType.Set(opt.label) })
+					}
+				})
+			})
+			ui.Field("检查器", func() {
+				ui.Row().Style(pkgFormChipsRow).Children(func() {
+					for _, opt := range checkerOptions {
+						opt := opt
+						pkgFormRadioChip(opt.label, func() bool { return f.checker.Get() == opt.label }, func() { f.checker.Set(opt.label) })
+					}
+				})
+			})
+			ui.Field("版本提取正则", func() {
+				ui.TextInput(f.regex).Placeholder("如 v?(\\d+\\.\\d+\\.\\d+)")
+			}).Description("可选：tag 正则或 release 资产文件名正则")
+			ui.Field("检查选项", func() {
+				ui.Row().Style(pkgFormChipsRow).Children(func() {
+					pkgFormCheckChip("需更新", func() bool { return f.outdated.Get() }, func() { f.outdated.Set(!f.outdated.Peek()) })
+					pkgFormCheckChip("自动检查", func() bool { return f.autoCheck.Get() }, func() { f.autoCheck.Set(!f.autoCheck.Peek()) })
+					pkgFormCheckChip("跳过上游检查", func() bool { return f.skipCheck.Get() }, func() { f.skipCheck.Set(!f.skipCheck.Peek()) })
+					pkgFormCheckChip("测试版本", func() bool { return f.testVersion.Get() }, func() { f.testVersion.Set(!f.testVersion.Peek()) })
+					pkgFormCheckChip("二进制文件", func() bool { return f.binaryFiles.Get() }, func() { f.binaryFiles.Set(!f.binaryFiles.Peek()) })
+				})
 			})
 		})
 		ui.Show(func() bool { return f.errMsg.Get() != "" }, func() {

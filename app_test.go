@@ -214,6 +214,14 @@ func TestPkgFormAddAndEdit(t *testing.T) {
 	if !tt.HasText("新增软件包") {
 		t.Fatalf("新增对话框未打开: %v", tt.Texts())
 	}
+	// 包类型与检查选项改为胶囊单选/复选，点击即可切换。
+	if err := tt.Click("Binary"); err != nil {
+		t.Fatalf("点击包类型胶囊失败: %v", err)
+	}
+	if err := tt.Click("测试版本"); err != nil {
+		t.Fatalf("点击检查选项胶囊失败: %v", err)
+	}
+	tt.Frame()
 	a.pkgForm.pkgname.Set("form-added")
 	if err := tt.Click("保存"); err != nil {
 		t.Fatalf("点击保存失败: %v", err)
@@ -222,6 +230,9 @@ func TestPkgFormAddAndEdit(t *testing.T) {
 	sw, err := st.GetSoftwareByName("form-added")
 	if err != nil || sw == nil {
 		t.Fatalf("表单新增未写入: %v", err)
+	}
+	if sw.PackageTypeID != model.PackageBinary || !sw.CheckTestVersions {
+		t.Fatalf("胶囊选择未写入：type=%d testVersion=%v", sw.PackageTypeID, sw.CheckTestVersions)
 	}
 	// 编辑已有包
 	a.pkgForm.openEdit("form-added", nil)
