@@ -187,3 +187,46 @@ func (p *settingsPage) renderMemoryCache() {
 		})
 	})
 }
+
+// pageSizeOptions 是列表分页设置的可选值；auto 表示按窗口高度自适应。
+var pageSizeOptions = []string{"auto", "10", "20", "30", "50", "100", "200"}
+
+// normalizePageSizeSetting 将自动相关的写法统一为 auto。
+func normalizePageSizeSetting(v string) string {
+	t := strings.TrimSpace(v)
+	if t == "" || strings.EqualFold(t, "auto") || t == "自动" || t == "0" {
+		return "auto"
+	}
+	return t
+}
+
+// pageSizeOptionName 返回列表分页设置项的界面名称。
+func pageSizeOptionName(v string) string {
+	if normalizePageSizeSetting(v) == "auto" {
+		return "自动（按窗口高度）"
+	}
+	return strings.TrimSpace(v) + " 条/页"
+}
+
+// renderListSettings 渲染列表分页设置：每页条数支持「自动」或固定数值。
+func (p *settingsPage) renderListSettings() {
+	ui.Form(func() {
+		for _, st := range p.categoryItems("list") {
+			setting := st
+			ui.Field(settingLabel(setting), func() {
+				sig := p.draft(setting.Key)
+				cur := normalizePageSizeSetting(sig.Peek())
+				opts := make([]string, 0, len(pageSizeOptions)+1)
+				if cur != "" {
+					opts = append(opts, cur)
+				}
+				for _, o := range pageSizeOptions {
+					if o != cur {
+						opts = append(opts, o)
+					}
+				}
+				ui.SelectNamed(sig, opts, pageSizeOptionName).Style(s.Of(s.Width(220), s.MinWidth(220)))
+			}).Description(setting.Key + "（auto=自动按窗口高度）")
+		}
+	})
+}

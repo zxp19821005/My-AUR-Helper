@@ -19,6 +19,7 @@ type logsPage struct {
 	query    *ui.Signal[string]
 	page     *ui.Signal[int]
 	pageSize *ui.Signal[int]
+	tableH   *ui.Signal[float64]
 	info     *ui.Signal[string]
 	errMsg   *ui.Signal[string]
 }
@@ -27,12 +28,12 @@ func newLogsPage(a *app) *logsPage {
 	return &logsPage{
 		a: a, entries: newSliceSignal[logging.FileLogEntry](),
 		levelF: ui.NewSignal("全部"), query: ui.NewSignal(""), page: ui.NewSignal(0),
-		pageSize: ui.NewSignal(12), info: ui.NewSignal(""), errMsg: ui.NewSignal(""),
+		tableH: ui.NewSignal(0.0), pageSize: ui.NewSignal(12), info: ui.NewSignal(""), errMsg: ui.NewSignal(""),
 	}
 }
 
 func (p *logsPage) reload() {
-	p.pageSize.Set(p.a.pageSize("list_page_size_log", 12))
+	p.pageSize.Set(p.a.listPageSize("list_page_size_log", 12, p.tableH.Peek(), 30))
 	entries, err := p.a.logs.GetLogs(2000)
 	if err != nil {
 		p.errMsg.Set("读取日志失败: " + err.Error())
@@ -137,7 +138,7 @@ func (p *logsPage) renderToolbar() {
 
 func logColumns() []ui.TableColumn {
 	return []ui.TableColumn{
-		{ID: "idx", Title: "序号", Width: 64, Fixed: true},
+		{ID: "idx", Title: "序号", Width: 64, Fixed: true, Align: s.Center},
 		{ID: "time", Title: "时间", Width: 200},
 		{ID: "level", Title: "级别", Width: 80},
 		{ID: "module", Title: "模块", Width: 140},
@@ -147,22 +148,27 @@ func logColumns() []ui.TableColumn {
 
 func (p *logsPage) renderTable() {
 	items := ui.NewMemoFunc(p.pageRows, nil)
-	ui.Table(items, func(it logRow) int { return it.key }, logColumns(), func(row logRow, col int) {
-		it := row.entry
-		switch col {
-		case 0:
-			ui.Text(rowNumberText(items.Get(), func(x logRow) int { return x.key },
-				row.key, p.page.Get(), p.pageSize.Get())).Style(sMuted)
-		case 1:
-			ui.Text(it.Timestamp).Style(s.Of(s.NoWrap(true)))
-		case 2:
-			ui.Text(it.Level)
-		case 3:
-			ui.Text(it.Module)
-		case 4:
-			ui.Text(it.Message).Style(s.Of(s.NoWrap(true)))
-		}
+	tbl := ui.Table(items, func(it logRow) int { return it.key }, logColumns(), func(row logRow, col int) {
+		rowIdx := rowIndexOf(items.Get(), func(x logRow) int { return x.key }, row.key)
+		stripeCell(rowIdx, func() {
+			it := row.entry
+			switch col {
+			case 0:
+				ui.Text(rowNumberText(items.Get(), func(x logRow) int { return x.key },
+					row.key, p.page.Get(), p.pageSize.Get())).Style(sMuted)
+			case 1:
+				ui.Text(it.Timestamp).Style(s.Of(s.NoWrap(true)))
+			case 2:
+				ui.Text(it.Level)
+			case 3:
+				ui.Text(it.Module)
+			case 4:
+				ui.Text(it.Message).Style(s.Of(s.NoWrap(true)))
+			}
+
+		})
 	}).RowHeight(30).Scrollbars(false).HeaderCell(centerTableHeader).Label("日志列表").Style(sTable)
+	bindAutoPageSize(p.a, tbl, "list_page_size_log", 12, 30, p.tableH, p.pageSize, p.page, func() int { return len(p.filtered()) })
 }
 
 func (p *logsPage) renderFooter() {

@@ -24,6 +24,7 @@ type updatesPage struct {
 	page     *ui.Signal[int]
 	chosen   *ui.Set[string]
 	pageSize *ui.Signal[int]
+	tableH   *ui.Signal[float64]
 	errMsg   *ui.Signal[string]
 
 	previewOpen *ui.Signal[bool]
@@ -34,7 +35,7 @@ func newUpdatesPage(a *app) *updatesPage {
 	return &updatesPage{
 		a: a, items: newSliceSignal[model.SoftwareUpdateItem](),
 		statusF: ui.NewSignal("全部"), query: ui.NewSignal(""), page: ui.NewSignal(0),
-		chosen: ui.NewSet[string](), pageSize: ui.NewSignal(50), errMsg: ui.NewSignal(""),
+		chosen: ui.NewSet[string](), pageSize: ui.NewSignal(50), tableH: ui.NewSignal(0.0), errMsg: ui.NewSignal(""),
 		previewOpen: ui.NewSignal(false), previews: newSliceSignal[model.SoftwareUpdatePreview](),
 	}
 }
@@ -53,7 +54,7 @@ func updateStatusLabel(st model.SoftwareUpdateStatus) string {
 }
 
 func (p *updatesPage) reload() {
-	p.pageSize.Set(p.a.pageSize("list_page_size_update", 50))
+	p.pageSize.Set(p.a.listPageSize("list_page_size_update", 50, p.tableH.Peek(), 34))
 	items, err := p.a.upd.ListSoftwareUpdates()
 	if err != nil {
 		p.items.Set(nil)
@@ -169,7 +170,7 @@ func (p *updatesPage) renderToolbar() {
 func updateColumns() []ui.TableColumn {
 	return []ui.TableColumn{
 		{ID: "pick", Title: "", Width: 48, Fixed: true, Align: s.Center},
-		{ID: "idx", Title: "序号", Width: 64, Fixed: true},
+		{ID: "idx", Title: "序号", Width: 64, Fixed: true, Align: s.Center},
 		{ID: "pkgname", Title: "软件包", MinWidth: 200},
 		{ID: "aur", Title: "AUR 版本", Width: 120},
 		{ID: "upstream", Title: "上游版本", Width: 120},
@@ -181,41 +182,46 @@ func updateColumns() []ui.TableColumn {
 
 func (p *updatesPage) renderTable() {
 	items := ui.NewMemoFunc(p.pageItems, nil)
-	ui.Table(items, func(it model.SoftwareUpdateItem) string { return it.Pkgname }, updateColumns(), func(it model.SoftwareUpdateItem, col int) {
-		switch col {
-		case 0:
-			selectMark(func() bool { return p.chosen.Has(it.Pkgname) })
-		case 1:
-			ui.Text(rowNumberText(items.Get(), func(x model.SoftwareUpdateItem) string { return x.Pkgname },
-				it.Pkgname, p.page.Get(), p.pageSize.Get())).Style(sMuted)
-		case 2:
-			ui.Text(it.Pkgname).Style(s.Of(s.FontWeight(s.Bold), s.NoWrap(true)))
-		case 3:
-			ui.Text(optStr(it.AurVersion))
-		case 4:
-			ui.Text(optStr(it.UpstreamVersion))
-		case 5:
-			ui.Text(func() string {
-				if it.LocalPkgver == nil {
-					return "—"
-				}
-				return *it.LocalPkgver + "-" + optStr(it.LocalPkgrel)
-			})
-		case 6:
-			ui.Text(updateStatusLabel(it.Status))
-		case 7:
-			name := it.Pkgname
-			rowActionBtn(ic.UpdateApply, "预览并写回该包",
-				func() bool { return p.a.running.Get() || it.Status == model.UpdateNoUpstream },
-				func() {
-					previews := p.a.upd.PreviewSoftwareUpdates([]string{name})
-					p.previews.Set(previews)
-					p.previewOpen.Set(true)
+	tbl := ui.Table(items, func(it model.SoftwareUpdateItem) string { return it.Pkgname }, updateColumns(), func(it model.SoftwareUpdateItem, col int) {
+		rowIdx := rowIndexOf(items.Get(), func(x model.SoftwareUpdateItem) string { return x.Pkgname }, it.Pkgname)
+		stripeCell(rowIdx, func() {
+			switch col {
+			case 0:
+				selectMark(func() bool { return p.chosen.Has(it.Pkgname) })
+			case 1:
+				ui.Text(rowNumberText(items.Get(), func(x model.SoftwareUpdateItem) string { return x.Pkgname },
+					it.Pkgname, p.page.Get(), p.pageSize.Get())).Style(sMuted)
+			case 2:
+				ui.Text(it.Pkgname).Style(s.Of(s.FontWeight(s.Bold), s.NoWrap(true)))
+			case 3:
+				ui.Text(optStr(it.AurVersion))
+			case 4:
+				ui.Text(optStr(it.UpstreamVersion))
+			case 5:
+				ui.Text(func() string {
+					if it.LocalPkgver == nil {
+						return "—"
+					}
+					return *it.LocalPkgver + "-" + optStr(it.LocalPkgrel)
 				})
-		}
+			case 6:
+				ui.Text(updateStatusLabel(it.Status))
+			case 7:
+				name := it.Pkgname
+				rowActionBtn(ic.UpdateApply, "预览并写回该包",
+					func() bool { return p.a.running.Get() || it.Status == model.UpdateNoUpstream },
+					func() {
+						previews := p.a.upd.PreviewSoftwareUpdates([]string{name})
+						p.previews.Set(previews)
+						p.previewOpen.Set(true)
+					})
+			}
+
+		})
 	}).SelectMany(p.chosen).Toggles().RowHeight(34).Scrollbars(false).
 		RowLabel(func(it model.SoftwareUpdateItem) string { return it.Pkgname }).
 		HeaderCell(centerTableHeader).Label("更新列表").Style(sTable)
+	bindAutoPageSize(p.a, tbl, "list_page_size_update", 50, 34, p.tableH, p.pageSize, p.page, func() int { return len(p.filtered()) })
 }
 
 func (p *updatesPage) renderFooter() {

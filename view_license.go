@@ -20,6 +20,7 @@ type licensePage struct {
 	query    *ui.Signal[string]
 	page     *ui.Signal[int]
 	pageSize *ui.Signal[int]
+	tableH   *ui.Signal[float64]
 	selected *ui.Signal[int64]
 	errMsg   *ui.Signal[string]
 
@@ -33,14 +34,14 @@ type licensePage struct {
 func newLicensePage(a *app) *licensePage {
 	return &licensePage{
 		a: a, items: newSliceSignal[model.EnumLicense](), query: ui.NewSignal(""),
-		page: ui.NewSignal(0), pageSize: ui.NewSignal(50), selected: ui.NewSignal(int64(0)),
+		page: ui.NewSignal(0), pageSize: ui.NewSignal(50), tableH: ui.NewSignal(0.0), selected: ui.NewSignal(int64(0)),
 		errMsg: ui.NewSignal(""), editOpen: ui.NewSignal(false), editID: ui.NewSignal(int64(0)),
 		editSPDX: ui.NewSignal(""), editFull: ui.NewSignal(""), editErr: ui.NewSignal(""),
 	}
 }
 
 func (p *licensePage) reload() {
-	p.pageSize.Set(p.a.pageSize("list_page_size_license", 50))
+	p.pageSize.Set(p.a.listPageSize("list_page_size_license", 50, p.tableH.Peek(), 34))
 	items, err := p.a.enums.GetLicenses()
 	if err != nil {
 		p.errMsg.Set("加载许可证失败: " + err.Error())
@@ -147,7 +148,7 @@ func (p *licensePage) renderToolbar() {
 
 func licenseColumns() []ui.TableColumn {
 	return []ui.TableColumn{
-		{ID: "idx", Title: "序号", Width: 64, Fixed: true},
+		{ID: "idx", Title: "序号", Width: 64, Fixed: true, Align: s.Center},
 		{ID: "spdx", Title: "SPDX ID", Width: 220, Sortable: true},
 		{ID: "name", Title: "全名", MinWidth: 320, Sortable: true},
 		{ID: "actions", Title: "操作", Width: 76, Fixed: true},
@@ -156,37 +157,42 @@ func licenseColumns() []ui.TableColumn {
 
 func (p *licensePage) renderTable() {
 	items := ui.NewMemoFunc(p.pageItems, nil)
-	ui.Table(items, func(it model.EnumLicense) int64 { return it.ID }, licenseColumns(), func(it model.EnumLicense, col int) {
-		switch col {
-		case 0:
-			ui.Text(rowNumberText(items.Get(), func(x model.EnumLicense) int64 { return x.ID },
-				it.ID, p.page.Get(), p.pageSize.Get())).Style(sMuted)
-		case 1:
-			ui.Text(it.SPDXID)
-		case 2:
-			ui.Text(it.FullName).Style(s.Of(s.NoWrap(true)))
-		case 3:
-			lic := it
-			ui.Row().Style(sRowActions).Children(func() {
-				rowActionBtn(ic.Edit, "编辑", nil, func() { p.openEdit(&lic) })
-				rowActionBtn(ic.Delete, "删除", nil, func() {
-					p.a.confirm("删除许可证", fmt.Sprintf("确定删除 License %q 吗？", lic.SPDXID), func() {
-						if err := p.a.enums.DeleteLicense(lic.ID); err != nil {
-							ui.Current().Toast("删除失败: " + err.Error())
-							return
-						}
-						ui.Current().Toast("已删除 License")
-						if p.selected.Peek() == lic.ID {
-							p.selected.Set(0)
-						}
-						p.reload()
+	tbl := ui.Table(items, func(it model.EnumLicense) int64 { return it.ID }, licenseColumns(), func(it model.EnumLicense, col int) {
+		rowIdx := rowIndexOf(items.Get(), func(x model.EnumLicense) int64 { return x.ID }, it.ID)
+		stripeCell(rowIdx, func() {
+			switch col {
+			case 0:
+				ui.Text(rowNumberText(items.Get(), func(x model.EnumLicense) int64 { return x.ID },
+					it.ID, p.page.Get(), p.pageSize.Get())).Style(sMuted)
+			case 1:
+				ui.Text(it.SPDXID)
+			case 2:
+				ui.Text(it.FullName).Style(s.Of(s.NoWrap(true)))
+			case 3:
+				lic := it
+				ui.Row().Style(sRowActions).Children(func() {
+					rowActionBtn(ic.Edit, "编辑", nil, func() { p.openEdit(&lic) })
+					rowActionBtn(ic.Delete, "删除", nil, func() {
+						p.a.confirm("删除许可证", fmt.Sprintf("确定删除 License %q 吗？", lic.SPDXID), func() {
+							if err := p.a.enums.DeleteLicense(lic.ID); err != nil {
+								ui.Current().Toast("删除失败: " + err.Error())
+								return
+							}
+							ui.Current().Toast("已删除 License")
+							if p.selected.Peek() == lic.ID {
+								p.selected.Set(0)
+							}
+							p.reload()
+						})
 					})
 				})
-			})
-		}
+			}
+
+		})
 	}).Select(p.selected).RowHeight(34).Scrollbars(false).
 		RowLabel(func(it model.EnumLicense) string { return it.SPDXID }).
 		HeaderCell(centerTableHeader).Label("许可证列表").Style(sTable)
+	bindAutoPageSize(p.a, tbl, "list_page_size_license", 50, 34, p.tableH, p.pageSize, p.page, func() int { return len(p.filtered()) })
 }
 
 func (p *licensePage) renderFooter() {

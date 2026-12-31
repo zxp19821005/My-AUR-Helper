@@ -68,12 +68,57 @@ func centerTableHeader(cell ui.Element, _ int) {
 	cell.Style(s.Of(s.Justify(s.Center)))
 }
 
-// selectMark 渲染表格行首的复选框标记，字号与正文相当避免显示过小。
+// selectMark 绘制表格行首的复选框：20×20 圆角方框，选中时用主题强调色填充并画对勾。
 func selectMark(chosen func() bool) ui.Element {
-	return ui.Text(func() string {
-		if chosen() {
-			return "☑"
+	el := ui.Box().Style(s.Of(s.Width(20), s.Height(20), s.Radius(4), s.NoShrink(true),
+		s.Align(s.Center), s.Justify(s.Center), s.Dynamic(func() s.Attr {
+			if chosen() {
+				return s.Of(s.Background(s.Palette.Accent), s.BorderWidth(0))
+			}
+			return s.Of(s.Background(s.Transparent), s.BorderWidth(1.5), s.BorderColor(s.Palette.TextMuted))
+		})))
+	el.Children(func() {
+		ui.Show(func() bool { return chosen() }, func() {
+			ui.Icon(ic.Check).Style(s.Of(s.Width(14), s.Height(14), s.TextColor(s.Palette.AccentText)))
+		})
+	})
+	return el
+}
+
+// rowIndexOf 返回某行在当前页中的下标（从 0 开始），未找到返回 -1。
+func rowIndexOf[T any, K comparable](items []T, key func(T) K, target K) int {
+	for i, it := range items {
+		if key(it) == target {
+			return i
 		}
-		return "☐"
-	}).Style(s.Of(s.FontSize(22), s.NoWrap(true)))
+	}
+	return -1
+}
+
+// tableStripeColor 是列表斑马纹的淡灰色叠加底色，兼容深浅主题且不遮挡选中行高亮。
+var tableStripeColor = s.RGBA(128, 128, 128, 0.09)
+
+// stripeCell 在奇数行单元格内铺一层整格底色（绝对定位覆盖单元格内边距），再渲染内容。
+func stripeCell(rowIndex int, content func()) {
+	if rowIndex >= 0 && rowIndex%2 == 1 {
+		ui.Box().Style(s.Of(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Top(0), s.Bottom(0),
+			s.Background(tableStripeColor), s.ZIndex(-1))).Children(func() {})
+	}
+	content()
+}
+
+// autoPageSize 根据表格可视高度与行高计算整页可完整显示的行数。
+func autoPageSize(tableH, rowHeight float64) int {
+	if tableH <= 0 || rowHeight <= 0 {
+		return 0
+	}
+	// 表格盒子含表头（32）与上下边框（2）
+	n := int((tableH - 34) / rowHeight)
+	if n < 1 {
+		n = 1
+	}
+	if n > 500 {
+		n = 500
+	}
+	return n
 }

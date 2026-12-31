@@ -135,6 +135,8 @@ func (p *settingsPage) renderCategory(cat string) {
 				p.renderDisplaySettings()
 			case "theme":
 				p.renderThemeSettings()
+			case "list":
+				p.renderListSettings()
 			default:
 				ui.Form(func() {
 					for _, st := range p.categoryItems(cat) {
@@ -178,6 +180,9 @@ func (p *settingsPage) saveCategory(cat string) {
 			if val == "" {
 				continue // 留空表示保持不变
 			}
+		}
+		if cat == "list" {
+			val = normalizePageSizeSetting(val)
 		}
 		if val == p.saved[key] {
 			continue

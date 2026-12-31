@@ -180,15 +180,49 @@ func pageTotal(total, size int) int {
 	return (total + size - 1) / size
 }
 
-// pageSize 读取列表分页行数设置，非法或缺失时回落默认值。
-func (a *app) pageSize(key string, def int) int {
-	if v, ok := a.st.GetSettingValue(key); ok {
-		n := 0
-		if _, err := fmt.Sscanf(strings.TrimSpace(v), "%d", &n); err == nil && n > 0 {
+// listPageSize 读取列表每页显示行数设置；值为 auto/自动/0/空时按表格高度自适应，
+// 非法或缺失时回落默认值。
+func (a *app) listPageSize(key string, def int, tableH, rowHeight float64) int {
+	v, ok := a.st.GetSettingValue(key)
+	if !ok {
+		return def
+	}
+	raw := strings.TrimSpace(strings.ToLower(v))
+	if raw == "" || raw == "auto" || raw == "自动" || raw == "0" {
+		if n := autoPageSize(tableH, rowHeight); n > 0 {
 			return n
 		}
+		return def
+	}
+	n := 0
+	if _, err := fmt.Sscanf(raw, "%d", &n); err == nil && n > 0 {
+		return n
 	}
 	return def
+}
+
+// bindAutoPageSize 监听表格高度变化：自动模式下重算每页行数并修正越界页码。
+func bindAutoPageSize[T any, K comparable](a *app, tbl *ui.TableElement[T, K], key string, def int,
+	rowHeight float32, tableH *ui.Signal[float64], pageSize *ui.Signal[int], page *ui.Signal[int], total func() int) {
+	sz := tbl.Size()
+	ui.Watch(sz.Get, func(v ui.Size, _ ui.Size) {
+		if v.Height <= 0 {
+			return
+		}
+		h := float64(v.Height)
+		if tableH.Peek() == h {
+			return
+		}
+		tableH.Set(h)
+		n := a.listPageSize(key, def, h, float64(rowHeight))
+		if n == pageSize.Peek() {
+			return
+		}
+		pageSize.Set(n)
+		if page.Peek() >= pageTotal(total(), n) {
+			page.Set(0)
+		}
+	})
 }
 
 // newSliceSignal 创建切片信号（切片不可比较，变化时总是通知）。

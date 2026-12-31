@@ -23,6 +23,7 @@ type proxyPage struct {
 	page     *ui.Signal[int]
 	chosen   *ui.Set[int64]
 	pageSize *ui.Signal[int]
+	tableH   *ui.Signal[float64]
 	errMsg   *ui.Signal[string]
 
 	editOpen   *ui.Signal[bool]
@@ -37,7 +38,7 @@ func newProxyPage(a *app) *proxyPage {
 	return &proxyPage{
 		a: a, items: newSliceSignal[model.ProxyInfo](),
 		query: ui.NewSignal(""), typeF: ui.NewSignal("全部"), page: ui.NewSignal(0),
-		chosen: ui.NewSet[int64](), pageSize: ui.NewSignal(50), errMsg: ui.NewSignal(""),
+		chosen: ui.NewSet[int64](), pageSize: ui.NewSignal(50), tableH: ui.NewSignal(0.0), errMsg: ui.NewSignal(""),
 		editOpen: ui.NewSignal(false), editID: ui.NewSignal(int64(0)),
 		editName: ui.NewSignal(""), editURL: ui.NewSignal(""), editType: ui.NewSignal("download"),
 		editActive: ui.NewSignal(false),
@@ -45,7 +46,7 @@ func newProxyPage(a *app) *proxyPage {
 }
 
 func (p *proxyPage) reload() {
-	p.pageSize.Set(p.a.pageSize("list_page_size_proxy", 50))
+	p.pageSize.Set(p.a.listPageSize("list_page_size_proxy", 50, p.tableH.Peek(), 34))
 	items, err := p.a.proxy.GetProxies()
 	if err != nil {
 		p.errMsg.Set(err.Error())
@@ -156,7 +157,7 @@ func (p *proxyPage) render() {
 func proxyColumns() []ui.TableColumn {
 	return []ui.TableColumn{
 		{ID: "pick", Title: "", Width: 48, Fixed: true, Align: s.Center},
-		{ID: "idx", Title: "序号", Width: 64, Fixed: true},
+		{ID: "idx", Title: "序号", Width: 64, Fixed: true, Align: s.Center},
 		{ID: "name", Title: "名称", MinWidth: 150},
 		{ID: "url", Title: "URL", MinWidth: 220},
 		{ID: "type", Title: "代理类型", Width: 90},
@@ -187,32 +188,37 @@ func proxyLatencyText(it model.ProxyInfo) string {
 
 func (p *proxyPage) renderTable() {
 	items := ui.NewMemoFunc(p.pageItems, nil)
-	ui.Table(items, func(it model.ProxyInfo) int64 { return it.ProxyID }, proxyColumns(), func(it model.ProxyInfo, col int) {
-		switch col {
-		case 0:
-			selectMark(func() bool { return p.chosen.Has(it.ProxyID) })
-		case 1:
-			ui.Text(rowNumberText(items.Get(), func(x model.ProxyInfo) int64 { return x.ProxyID },
-				it.ProxyID, p.page.Get(), p.pageSize.Get())).Style(sMuted)
-		case 2:
-			ui.Text(it.ProxyName).Style(s.Of(s.FontWeight(s.Bold), s.NoWrap(true)))
-		case 3:
-			ui.Text(it.URL).Style(s.Of(s.NoWrap(true)))
-		case 4:
-			ui.Text(string(it.ProxyType))
-		case 5:
-			ui.Text(fmt.Sprintf("%d", it.SuccessCount))
-		case 6:
-			ui.Text(fmt.Sprintf("%d", it.FailCount))
-		case 7:
-			ui.Text(proxyLatencyText(it))
-		case 8:
-			p.renderRowActions(it)
-		}
+	tbl := ui.Table(items, func(it model.ProxyInfo) int64 { return it.ProxyID }, proxyColumns(), func(it model.ProxyInfo, col int) {
+		rowIdx := rowIndexOf(items.Get(), func(x model.ProxyInfo) int64 { return x.ProxyID }, it.ProxyID)
+		stripeCell(rowIdx, func() {
+			switch col {
+			case 0:
+				selectMark(func() bool { return p.chosen.Has(it.ProxyID) })
+			case 1:
+				ui.Text(rowNumberText(items.Get(), func(x model.ProxyInfo) int64 { return x.ProxyID },
+					it.ProxyID, p.page.Get(), p.pageSize.Get())).Style(sMuted)
+			case 2:
+				ui.Text(it.ProxyName).Style(s.Of(s.FontWeight(s.Bold), s.NoWrap(true)))
+			case 3:
+				ui.Text(it.URL).Style(s.Of(s.NoWrap(true)))
+			case 4:
+				ui.Text(string(it.ProxyType))
+			case 5:
+				ui.Text(fmt.Sprintf("%d", it.SuccessCount))
+			case 6:
+				ui.Text(fmt.Sprintf("%d", it.FailCount))
+			case 7:
+				ui.Text(proxyLatencyText(it))
+			case 8:
+				p.renderRowActions(it)
+			}
+
+		})
 	}).SelectMany(p.chosen).Toggles().RowHeight(34).Scrollbars(false).
 		OnActivate(func(it model.ProxyInfo) { p.openEdit(it.ProxyID) }).
 		RowLabel(func(it model.ProxyInfo) string { return it.ProxyName }).
 		HeaderCell(centerTableHeader).Label("代理列表").Style(sTable)
+	bindAutoPageSize(p.a, tbl, "list_page_size_proxy", 50, 34, p.tableH, p.pageSize, p.page, func() int { return len(p.filtered()) })
 }
 
 func (p *proxyPage) renderFooter() {

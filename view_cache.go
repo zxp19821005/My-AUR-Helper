@@ -20,6 +20,7 @@ type cachePage struct {
 	page     *ui.Signal[int]
 	chosen   *ui.Set[int64]
 	pageSize *ui.Signal[int]
+	tableH   *ui.Signal[float64]
 	errMsg   *ui.Signal[string]
 }
 
@@ -27,12 +28,12 @@ func newCachePage(a *app) *cachePage {
 	return &cachePage{
 		a: a, items: newSliceSignal[model.CacheSoftwareEntry](),
 		query: ui.NewSignal(""), archF: ui.NewSignal("全部"), page: ui.NewSignal(0),
-		chosen: ui.NewSet[int64](), pageSize: ui.NewSignal(50), errMsg: ui.NewSignal(""),
+		chosen: ui.NewSet[int64](), pageSize: ui.NewSignal(50), tableH: ui.NewSignal(0.0), errMsg: ui.NewSignal(""),
 	}
 }
 
 func (p *cachePage) reload() {
-	p.pageSize.Set(p.a.pageSize("list_page_size_cache", 50))
+	p.pageSize.Set(p.a.listPageSize("list_page_size_cache", 50, p.tableH.Peek(), 34))
 	items, err := p.a.st.GetAllCacheEntries()
 	if err != nil {
 		p.errMsg.Set("加载缓存列表失败: " + err.Error())
@@ -116,7 +117,7 @@ func (p *cachePage) render() {
 func cacheColumns() []ui.TableColumn {
 	return []ui.TableColumn{
 		{ID: "pick", Title: "", Width: 48, Fixed: true, Align: s.Center},
-		{ID: "idx", Title: "序号", Width: 64, Fixed: true},
+		{ID: "idx", Title: "序号", Width: 64, Fixed: true, Align: s.Center},
 		{ID: "pkgname", Title: "软件包", MinWidth: 180},
 		{ID: "epoch", Title: "Epoch", Width: 70},
 		{ID: "version", Title: "版本", Width: 130},
@@ -129,31 +130,36 @@ func cacheColumns() []ui.TableColumn {
 
 func (p *cachePage) renderTable() {
 	items := ui.NewMemoFunc(p.pageItems, nil)
-	ui.Table(items, func(it model.CacheSoftwareEntry) int64 { return it.ID }, cacheColumns(), func(it model.CacheSoftwareEntry, col int) {
-		switch col {
-		case 0:
-			selectMark(func() bool { return p.chosen.Has(it.ID) })
-		case 1:
-			ui.Text(rowNumberText(items.Get(), func(x model.CacheSoftwareEntry) int64 { return x.ID },
-				it.ID, p.page.Get(), p.pageSize.Get())).Style(sMuted)
-		case 2:
-			ui.Text(it.Pkgname).Style(s.Of(s.FontWeight(s.Bold), s.NoWrap(true)))
-		case 3:
-			ui.Text(epochText(it.Epoch))
-		case 4:
-			ui.Text(it.Pkgver).Style(s.Of(s.NoWrap(true)))
-		case 5:
-			ui.Text(it.Pkgrel)
-		case 6:
-			ui.Text(it.Arch)
-		case 7:
-			ui.Text(it.CacheDirectory).Style(s.Of(s.NoWrap(true)))
-		case 8:
-			p.renderRowActions(it)
-		}
+	tbl := ui.Table(items, func(it model.CacheSoftwareEntry) int64 { return it.ID }, cacheColumns(), func(it model.CacheSoftwareEntry, col int) {
+		rowIdx := rowIndexOf(items.Get(), func(x model.CacheSoftwareEntry) int64 { return x.ID }, it.ID)
+		stripeCell(rowIdx, func() {
+			switch col {
+			case 0:
+				selectMark(func() bool { return p.chosen.Has(it.ID) })
+			case 1:
+				ui.Text(rowNumberText(items.Get(), func(x model.CacheSoftwareEntry) int64 { return x.ID },
+					it.ID, p.page.Get(), p.pageSize.Get())).Style(sMuted)
+			case 2:
+				ui.Text(it.Pkgname).Style(s.Of(s.FontWeight(s.Bold), s.NoWrap(true)))
+			case 3:
+				ui.Text(epochText(it.Epoch))
+			case 4:
+				ui.Text(it.Pkgver).Style(s.Of(s.NoWrap(true)))
+			case 5:
+				ui.Text(it.Pkgrel)
+			case 6:
+				ui.Text(it.Arch)
+			case 7:
+				ui.Text(it.CacheDirectory).Style(s.Of(s.NoWrap(true)))
+			case 8:
+				p.renderRowActions(it)
+			}
+
+		})
 	}).SelectMany(p.chosen).Toggles().RowHeight(34).Scrollbars(false).
 		RowLabel(func(it model.CacheSoftwareEntry) string { return it.Filename }).
 		HeaderCell(centerTableHeader).Label("缓存列表").Style(sTable)
+	bindAutoPageSize(p.a, tbl, "list_page_size_cache", 50, 34, p.tableH, p.pageSize, p.page, func() int { return len(p.filtered()) })
 }
 
 func (p *cachePage) renderFooter() {

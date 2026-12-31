@@ -26,6 +26,7 @@ type packagesPage struct {
 	page     *ui.Signal[int]
 	chosen   *ui.Set[string]
 	pageSize *ui.Signal[int]
+	tableH   *ui.Signal[float64]
 	order    *ui.Signal[ui.SortOrder]
 	errMsg   *ui.Signal[string]
 }
@@ -35,14 +36,14 @@ func newPackagesPage(a *app) *packagesPage {
 		a: a, items: newSliceSignal[model.SoftwareListEntry](),
 		query: ui.NewSignal(""), statusF: ui.NewSignal("全部"), typeF: ui.NewSignal("全部"),
 		checkerF: ui.NewSignal("全部"), page: ui.NewSignal(0), chosen: ui.NewSet[string](),
-		pageSize: ui.NewSignal(50), order: ui.NewSignal(ui.SortOrder{Column: "pkgname"}),
+		pageSize: ui.NewSignal(50), tableH: ui.NewSignal(0.0), order: ui.NewSignal(ui.SortOrder{Column: "pkgname"}),
 		errMsg: ui.NewSignal(""),
 	}
 }
 
 // reload 读取软件列表视图并刷新分页大小设置。
 func (p *packagesPage) reload() {
-	p.pageSize.Set(p.a.pageSize("list_page_size_software", 50))
+	p.pageSize.Set(p.a.listPageSize("list_page_size_software", 50, p.tableH.Peek(), 34))
 	items, err := p.a.sw.ListSoftwareView()
 	if err != nil {
 		p.errMsg.Set("加载软件列表失败: " + err.Error())
@@ -159,7 +160,7 @@ func (p *packagesPage) targets() []string {
 func pkgColumns() []ui.TableColumn {
 	return []ui.TableColumn{
 		{ID: "pick", Title: "", Width: 48, Fixed: true, Align: s.Center},
-		{ID: "idx", Title: "序号", Width: 64, Fixed: true},
+		{ID: "idx", Title: "序号", Width: 64, Fixed: true, Align: s.Center},
 		{ID: "pkgname", Title: "软件包", MinWidth: 200, Sortable: true},
 		{ID: "aur", Title: "AUR 版本", Width: 120, Sortable: true},
 		{ID: "aur_updated", Title: "AUR 最后提交", Width: 130, Align: s.Center},
@@ -188,35 +189,40 @@ func (p *packagesPage) renderTable() {
 		start, end := pageBounds(len(list), p.page.Get(), p.pageSize.Get())
 		return list[start:end]
 	}, nil)
-	ui.Table(pageItems, func(it model.SoftwareListEntry) string { return it.Pkgname }, pkgColumns(), func(it model.SoftwareListEntry, col int) {
-		switch col {
-		case 0:
-			selectMark(func() bool { return p.chosen.Has(it.Pkgname) })
-		case 1:
-			ui.Text(rowNumberText(pageItems.Get(), func(x model.SoftwareListEntry) string { return x.Pkgname },
-				it.Pkgname, p.page.Get(), p.pageSize.Get())).Style(sMuted)
-		case 2:
-			style := s.Of(s.NoWrap(true), s.FontWeight(s.Bold))
-			if it.IsOutdated {
-				style = s.Of(s.NoWrap(true), s.FontWeight(s.Bold), s.TextColor(s.Palette.Warning))
+	tbl := ui.Table(pageItems, func(it model.SoftwareListEntry) string { return it.Pkgname }, pkgColumns(), func(it model.SoftwareListEntry, col int) {
+		rowIdx := rowIndexOf(pageItems.Get(), func(x model.SoftwareListEntry) string { return x.Pkgname }, it.Pkgname)
+		stripeCell(rowIdx, func() {
+			switch col {
+			case 0:
+				selectMark(func() bool { return p.chosen.Has(it.Pkgname) })
+			case 1:
+				ui.Text(rowNumberText(pageItems.Get(), func(x model.SoftwareListEntry) string { return x.Pkgname },
+					it.Pkgname, p.page.Get(), p.pageSize.Get())).Style(sMuted)
+			case 2:
+				style := s.Of(s.NoWrap(true), s.FontWeight(s.Bold))
+				if it.IsOutdated {
+					style = s.Of(s.NoWrap(true), s.FontWeight(s.Bold), s.TextColor(s.Palette.Warning))
+				}
+				ui.Text(it.Pkgname).Style(style)
+			case 3:
+				ui.Text(optStr(it.AurVersion)).Style(s.Of(s.NoWrap(true)))
+			case 4:
+				ui.Text(formatDateUnix(it.AurLastUpdated)).Style(s.Of(s.NoWrap(true)))
+			case 5:
+				ui.Text(optStr(it.UpstreamVersion)).Style(s.Of(s.NoWrap(true)))
+			case 6:
+				ui.Text(formatDateUnix(it.UpstreamLastChecked)).Style(s.Of(s.NoWrap(true)))
+			case 7:
+				p.renderRowActions(it)
 			}
-			ui.Text(it.Pkgname).Style(style)
-		case 3:
-			ui.Text(optStr(it.AurVersion)).Style(s.Of(s.NoWrap(true)))
-		case 4:
-			ui.Text(formatDateUnix(it.AurLastUpdated)).Style(s.Of(s.NoWrap(true)))
-		case 5:
-			ui.Text(optStr(it.UpstreamVersion)).Style(s.Of(s.NoWrap(true)))
-		case 6:
-			ui.Text(formatDateUnix(it.UpstreamLastChecked)).Style(s.Of(s.NoWrap(true)))
-		case 7:
-			p.renderRowActions(it)
-		}
+
+		})
 	}).Sort(p.order).SelectMany(p.chosen).Toggles().RowHeight(34).Scrollbars(false).
 		OnActivate(func(it model.SoftwareListEntry) {
 			p.a.router.Push("/packages/" + it.Pkgname)
 		}).RowLabel(func(it model.SoftwareListEntry) string { return it.Pkgname }).
 		HeaderCell(centerTableHeader).Label("软件列表").Style(sTable)
+	bindAutoPageSize(p.a, tbl, "list_page_size_software", 50, 34, p.tableH, p.pageSize, p.page, func() int { return len(p.filtered()) })
 }
 
 func (p *packagesPage) renderFooter() {

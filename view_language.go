@@ -18,6 +18,7 @@ type languagePage struct {
 	query    *ui.Signal[string]
 	page     *ui.Signal[int]
 	pageSize *ui.Signal[int]
+	tableH   *ui.Signal[float64]
 	selected *ui.Signal[string]
 	errMsg   *ui.Signal[string]
 
@@ -31,14 +32,14 @@ type languagePage struct {
 func newLanguagePage(a *app) *languagePage {
 	return &languagePage{
 		a: a, items: newSliceSignal[model.EnumProgrammingLanguage](), query: ui.NewSignal(""),
-		page: ui.NewSignal(0), pageSize: ui.NewSignal(50), selected: ui.NewSignal(""),
+		page: ui.NewSignal(0), pageSize: ui.NewSignal(50), tableH: ui.NewSignal(0.0), selected: ui.NewSignal(""),
 		errMsg: ui.NewSignal(""), editOpen: ui.NewSignal(false), editOrig: ui.NewSignal(""),
 		editName: ui.NewSignal(""), editShort: ui.NewSignal(""), editErr: ui.NewSignal(""),
 	}
 }
 
 func (p *languagePage) reload() {
-	p.pageSize.Set(p.a.pageSize("list_page_size_language", 50))
+	p.pageSize.Set(p.a.listPageSize("list_page_size_language", 50, p.tableH.Peek(), 34))
 	items, err := p.a.enums.GetLanguages()
 	if err != nil {
 		p.errMsg.Set("加载语言失败: " + err.Error())
@@ -131,7 +132,7 @@ func (p *languagePage) renderToolbar() {
 
 func languageColumns() []ui.TableColumn {
 	return []ui.TableColumn{
-		{ID: "idx", Title: "序号", Width: 64, Fixed: true},
+		{ID: "idx", Title: "序号", Width: 64, Fixed: true, Align: s.Center},
 		{ID: "name", Title: "名称", MinWidth: 240, Sortable: true},
 		{ID: "short", Title: "简称", Width: 160},
 		{ID: "actions", Title: "操作", Width: 76, Fixed: true},
@@ -140,37 +141,42 @@ func languageColumns() []ui.TableColumn {
 
 func (p *languagePage) renderTable() {
 	items := ui.NewMemoFunc(p.pageItems, nil)
-	ui.Table(items, func(it model.EnumProgrammingLanguage) string { return it.Name }, languageColumns(), func(it model.EnumProgrammingLanguage, col int) {
-		switch col {
-		case 0:
-			ui.Text(rowNumberText(items.Get(), func(x model.EnumProgrammingLanguage) string { return x.Name },
-				it.Name, p.page.Get(), p.pageSize.Get())).Style(sMuted)
-		case 1:
-			ui.Text(it.Name)
-		case 2:
-			ui.Text(optStr(it.ShortName))
-		case 3:
-			lang := it
-			ui.Row().Style(sRowActions).Children(func() {
-				rowActionBtn(ic.Edit, "编辑", nil, func() { p.openEdit(&lang) })
-				rowActionBtn(ic.Delete, "删除", nil, func() {
-					p.a.confirm("删除编程语言", fmt.Sprintf("确定删除编程语言 %q 吗？", lang.Name), func() {
-						if err := p.a.enums.DeleteLanguage(lang.Name); err != nil {
-							ui.Current().Toast("删除失败: " + err.Error())
-							return
-						}
-						ui.Current().Toast("已删除编程语言")
-						if p.selected.Peek() == lang.Name {
-							p.selected.Set("")
-						}
-						p.reload()
+	tbl := ui.Table(items, func(it model.EnumProgrammingLanguage) string { return it.Name }, languageColumns(), func(it model.EnumProgrammingLanguage, col int) {
+		rowIdx := rowIndexOf(items.Get(), func(x model.EnumProgrammingLanguage) string { return x.Name }, it.Name)
+		stripeCell(rowIdx, func() {
+			switch col {
+			case 0:
+				ui.Text(rowNumberText(items.Get(), func(x model.EnumProgrammingLanguage) string { return x.Name },
+					it.Name, p.page.Get(), p.pageSize.Get())).Style(sMuted)
+			case 1:
+				ui.Text(it.Name)
+			case 2:
+				ui.Text(optStr(it.ShortName))
+			case 3:
+				lang := it
+				ui.Row().Style(sRowActions).Children(func() {
+					rowActionBtn(ic.Edit, "编辑", nil, func() { p.openEdit(&lang) })
+					rowActionBtn(ic.Delete, "删除", nil, func() {
+						p.a.confirm("删除编程语言", fmt.Sprintf("确定删除编程语言 %q 吗？", lang.Name), func() {
+							if err := p.a.enums.DeleteLanguage(lang.Name); err != nil {
+								ui.Current().Toast("删除失败: " + err.Error())
+								return
+							}
+							ui.Current().Toast("已删除编程语言")
+							if p.selected.Peek() == lang.Name {
+								p.selected.Set("")
+							}
+							p.reload()
+						})
 					})
 				})
-			})
-		}
+			}
+
+		})
 	}).Select(p.selected).RowHeight(34).Scrollbars(false).
 		RowLabel(func(it model.EnumProgrammingLanguage) string { return it.Name }).
 		HeaderCell(centerTableHeader).Label("语言列表").Style(sTable)
+	bindAutoPageSize(p.a, tbl, "list_page_size_language", 50, 34, p.tableH, p.pageSize, p.page, func() int { return len(p.filtered()) })
 }
 
 func (p *languagePage) renderFooter() {
