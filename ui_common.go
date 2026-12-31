@@ -82,19 +82,18 @@ func navHas(id string) bool {
 	return false
 }
 
-// syncPageSignal 在路由与侧栏选中信号之间做单向同步，并在路由变化时刷新页面数据。
+// syncPageSignal 在路由与侧栏选中信号之间同步，并在路由变化时刷新页面数据。
+// 使用 ui.Watch：其 apply 允许写信号（ui.Effect 只读，在其中 Set 会触发响应式图警告）。
 func (a *app) syncPageSignal() {
-	ui.Effect(func() { a.page.Set(routeBase(a.router.Path())) })
-	ui.Effect(func() {
-		p := a.page.Get()
+	ui.Watch(a.router.Path, func(path, _ string) {
+		a.page.Set(routeBase(path))
+		a.reloadRoute(path)
+	})
+	ui.Watch(a.page.Get, func(p, _ string) {
 		cur := ui.Untrack(a.router.Path)
 		if p != "" && p != routeBase(cur) {
 			a.router.Push(p)
 		}
-	})
-	ui.Effect(func() {
-		cur := a.router.Path()
-		ui.Untrack(func() int { a.reloadRoute(cur); return 0 })
 	})
 }
 

@@ -293,3 +293,22 @@ func TestUpdatesConfigError(t *testing.T) {
 		t.Fatalf("未配置目录应显示配置错误: %v", tt.Texts())
 	}
 }
+
+// TestViewNoReactiveWriteWarnings 确保创建视图与切换全部路由时不会在组件主体/
+// Effect/绑定中写信号（MyGo 开发模式会将其报告为响应式写入违规）。
+func TestViewNoReactiveWriteWarnings(t *testing.T) {
+	a, _ := newTestApp(t)
+	tt := ui.NewTester(a.view, 1400, 950)
+	tt.Frame()
+	routes := []string{
+		"/packages", "/packages/demo-bin", "/updates", "/backup", "/cache",
+		"/proxy", "/settings", "/licenses", "/languages", "/logs", "/",
+	}
+	for _, r := range routes {
+		a.router.Push(r)
+		tt.Frame()
+	}
+	if w := tt.OwnedWrites(); len(w) != 0 {
+		t.Fatalf("存在响应式写入违规: %v", w)
+	}
+}
