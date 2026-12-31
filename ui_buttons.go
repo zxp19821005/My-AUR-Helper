@@ -73,6 +73,13 @@ func makeButton[V ui.StringValue, I ui.SVGValue](a *app, icon I, label V, primar
 	}
 	el.Label(label)
 	el.Tooltip(label)
+	if !primary {
+		// 普通按钮去掉默认的填充背景与边框，仅保留悬停/按下反馈。
+		el.Style(s.Of(
+			s.Background(s.Transparent), s.BorderWidth(0),
+			s.Hover(s.Background(s.Palette.SurfaceHover)),
+			s.Pressed(s.Background(s.Palette.SurfacePressed))))
+	}
 	iconLabel := stringValueText(label)
 	el.Style(s.When(func() bool { return a.btnMode.Get() == buttonModeIcon }, s.Of(
 		s.Width(24), s.Height(24), s.Padding(0), s.Gap(0))))

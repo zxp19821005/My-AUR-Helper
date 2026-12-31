@@ -66,6 +66,9 @@ func themeCard(p *settingsPage, opt themeOption) {
 			b = ui.PrimaryButton("")
 		} else {
 			b = ui.Button("")
+			b.Style(s.Of(
+				s.Background(s.Transparent), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+				s.Hover(s.Background(s.Palette.SurfaceHover))))
 		}
 		b.Label(opt.label).Tooltip("切换到 " + opt.label)
 		b.Style(s.Of(s.Grow(1), s.Padding(8, 10)))
