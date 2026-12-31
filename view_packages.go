@@ -244,6 +244,25 @@ func (p *packagesPage) pageItems() []model.SoftwareListEntry {
 	return list[start:end]
 }
 
+// neighborsOf 返回当前筛选/搜索/排序结果中指定包名的前一个与后一个包名；
+// 无筛选条件时使用默认全量列表，若有筛选条件则使用筛选后的列表。
+func (p *packagesPage) neighborsOf(name string) (prev, next *string) {
+	entries := p.filtered()
+	idx := slices.IndexFunc(entries, func(it model.SoftwareListEntry) bool { return it.Pkgname == name })
+	if idx < 0 {
+		return nil, nil
+	}
+	if idx > 0 {
+		v := entries[idx-1].Pkgname
+		prev = &v
+	}
+	if idx+1 < len(entries) {
+		v := entries[idx+1].Pkgname
+		next = &v
+	}
+	return prev, next
+}
+
 // targets 返回批量操作目标包名：有勾选取所选，否则取当前筛选结果。
 func (p *packagesPage) targets() []string {
 	if p.chosen.PeekLen() > 0 {

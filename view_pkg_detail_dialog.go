@@ -23,6 +23,8 @@ type pkgDetailState struct {
 	detail  *ui.Signal[*model.SoftwareDetail]
 	entry   *ui.Signal[*model.SoftwareListEntry]
 	langTxt *ui.Signal[string]
+	prev    *ui.Signal[*string]
+	next    *ui.Signal[*string]
 }
 
 func newPkgDetailState(a *app) *pkgDetailState {
@@ -31,6 +33,8 @@ func newPkgDetailState(a *app) *pkgDetailState {
 		detail:  ui.NewSignal[*model.SoftwareDetail](nil),
 		entry:   ui.NewSignal[*model.SoftwareListEntry](nil),
 		langTxt: ui.NewSignal("—"),
+		prev:    ui.NewSignal[*string](nil),
+		next:    ui.NewSignal[*string](nil),
 	}
 }
 
@@ -48,7 +52,16 @@ func (d *pkgDetailState) openDetail(pkgname string) {
 	d.detail.Set(detail)
 	d.entry.Set(entry)
 	d.langTxt.Set(softwareLanguageNames(d.a, detail.LanguageIDs))
+	d.updateNeighbors(pkgname)
 	d.open.Set(true)
+}
+
+// updateNeighbors 根据软件管理页当前筛选/搜索/排序结果计算上一个/下一个包名，
+// 无筛选时使用默认全量列表，有筛选条件时使用筛选后的列表。
+func (d *pkgDetailState) updateNeighbors(pkgname string) {
+	prev, next := d.a.pkgP.neighborsOf(pkgname)
+	d.prev.Set(prev)
+	d.next.Set(next)
 }
 
 // reload 重新读取当前弹窗软件包的详情（任务完成或编辑保存后调用）。
@@ -65,6 +78,7 @@ func (d *pkgDetailState) reload() {
 	d.detail.Set(detail)
 	d.entry.Set(entry)
 	d.langTxt.Set(softwareLanguageNames(d.a, detail.LanguageIDs))
+	d.updateNeighbors(name)
 }
 
 // softwareLanguageNames 将语言 ID 列表转为逗号分隔名称。
@@ -191,91 +205,106 @@ func formatDeps(p *string) string {
 func (d *pkgDetailState) render() {
 	ui.Dialog(d.open, func(panel ui.Element) {
 		panel.Label("软件详情")
-		panel.Style(s.Of(s.Width(720), s.MaxWidth(720), s.Gap(8)))
+		panel.Style(s.Of(s.Width(800), s.MaxWidth(800), s.Gap(8)))
 		ui.Dynamic(func() {
 			det := d.detail.Get()
 			if det == nil {
 				return
 			}
-			// 标题（居中包名，可选中复制）与状态徽章
-			ui.Row().Style(s.Of(s.Width(s.Fill), s.Justify(s.Center))).Selectable().Children(func() {
-				ui.Text(d.name.Get()).Style(s.Of(s.FontSize(15), s.FontWeight(s.Bold), s.TextColor(s.Palette.Text)))
-			})
-			ui.Row().Style(s.Of(s.Width(s.Fill), s.Justify(s.Center))).Selectable().Children(func() {
-				if det.IsOutdated {
-					detailPill("需更新", detailToneWarning)
-				} else {
-					detailPill("已最新", detailToneSuccess)
-				}
-			})
-			// 可滚动主体（整块文本可拖选/双击/Ctrl+C 复制）
-			ui.ScrollView().Style(s.Of(s.Width(s.Fill), s.MaxHeight(470), s.Padding(0, 4))).Scrollbars(false).Children(func() {
-				ui.Column().Style(s.Of(s.Width(s.Fill), s.Gap(8))).Selectable().Children(func() {
-					// 信息表
-					ui.Column().Style(s.Of(s.Width(s.Fill), s.Gap(1))).Children(func() {
-						detailInfoRow("包描述", optStr(det.AurPkgdesc))
-						if det.UpstreamURL != nil && strings.TrimSpace(*det.UpstreamURL) != "" {
-							detailURLRow("上游地址", strings.TrimSpace(*det.UpstreamURL))
-						}
-						detailInfoRow("运行时依赖", formatDeps(det.Depends))
-						detailInfoRow("构建依赖", formatDeps(det.MakeDepends))
-						detailInfoRow("可选依赖", formatDeps(det.OptDepends))
-						detailInfoRow("编程语言", d.langTxt.Get())
+			prev, next := d.prev.Get(), d.next.Get()
+			ui.Row().Style(s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(8), s.Width(s.Fill))).Children(func() {
+				detailToolBtn(ic.ArrowLeft, "上一个", func() bool { return prev == nil }, func() {
+					if p := d.prev.Peek(); p != nil {
+						d.openDetail(*p)
+					}
+				})
+				ui.Column().Style(s.Of(s.Grow(1), s.MinWidth(0), s.Gap(8))).Children(func() {
+					// 标题（居中包名，可选中复制）与状态徽章
+					ui.Row().Style(s.Of(s.Width(s.Fill), s.Justify(s.Center))).Selectable().Children(func() {
+						ui.Text(d.name.Get()).Style(s.Of(s.FontSize(15), s.FontWeight(s.Bold), s.TextColor(s.Palette.Text)))
 					})
-					// 状态行
-					ui.Divider()
-					ui.Row().Style(s.Of(s.Direction(s.Horizontal), s.Gap(16), s.Wrap(true),
-						s.Align(s.Center), s.Width(s.Fill))).Children(func() {
-						if det.AutoCheckEnabled {
-							detailStatusItem("自动检查", "已启用", detailToneSuccess)
+					ui.Row().Style(s.Of(s.Width(s.Fill), s.Justify(s.Center))).Selectable().Children(func() {
+						if det.IsOutdated {
+							detailPill("需更新", detailToneWarning)
 						} else {
-							detailStatusItem("自动检查", "已禁用", detailToneDanger)
-						}
-						if det.CheckTestVersions {
-							detailStatusItem("测试版本", "已启用", detailToneSuccess)
-						} else {
-							detailStatusItem("测试版本", "已禁用", detailToneDanger)
-						}
-						if det.CheckBinaryFiles {
-							detailStatusItem("二进制文件", "已启用", detailToneSuccess)
-						} else {
-							detailStatusItem("二进制文件", "已禁用", detailToneDanger)
-						}
-						detailStatusItem("上游检查器", checkerTypeLabel(det.CheckerTypeID), detailToneInfo)
-						if det.SkipCheckUpstream {
-							detailStatusItem("跳过上游检查", "已跳过", detailToneDanger)
-						} else {
-							detailStatusItem("跳过上游检查", "未跳过", detailToneSuccess)
+							detailPill("已最新", detailToneSuccess)
 						}
 					})
-					// 分隔线
-					ui.Divider()
-					// AUR 信息 / 上游信息 双栏
-					ui.Row().Style(s.Of(s.Direction(s.Horizontal), s.Align(s.Start), s.Gap(16), s.Width(s.Fill))).Children(func() {
-						detailSideCard("AUR 信息", [][2]string{
-							{"AUR 版本", optStr(det.AurVersion)},
-							{"AUR License", optStr(det.AurLicenseName)},
-							{"最后提交", formatUnix(det.AurLastUpdated)},
+					// 可滚动主体（整块文本可拖选/双击/Ctrl+C 复制）
+					ui.ScrollView().Style(s.Of(s.Width(s.Fill), s.MaxHeight(470), s.Padding(0, 4))).Scrollbars(false).Children(func() {
+						ui.Column().Style(s.Of(s.Width(s.Fill), s.Gap(8))).Selectable().Children(func() {
+							// 信息表
+							ui.Column().Style(s.Of(s.Width(s.Fill), s.Gap(1))).Children(func() {
+								detailInfoRow("包描述", optStr(det.AurPkgdesc))
+								if det.UpstreamURL != nil && strings.TrimSpace(*det.UpstreamURL) != "" {
+									detailURLRow("上游地址", strings.TrimSpace(*det.UpstreamURL))
+								}
+								detailInfoRow("运行时依赖", formatDeps(det.Depends))
+								detailInfoRow("构建依赖", formatDeps(det.MakeDepends))
+								detailInfoRow("可选依赖", formatDeps(det.OptDepends))
+								detailInfoRow("编程语言", d.langTxt.Get())
+							})
+							// 状态行
+							ui.Divider()
+							ui.Row().Style(s.Of(s.Direction(s.Horizontal), s.Gap(16), s.Wrap(true),
+								s.Align(s.Center), s.Width(s.Fill))).Children(func() {
+								if det.AutoCheckEnabled {
+									detailStatusItem("自动检查", "已启用", detailToneSuccess)
+								} else {
+									detailStatusItem("自动检查", "已禁用", detailToneDanger)
+								}
+								if det.CheckTestVersions {
+									detailStatusItem("测试版本", "已启用", detailToneSuccess)
+								} else {
+									detailStatusItem("测试版本", "已禁用", detailToneDanger)
+								}
+								if det.CheckBinaryFiles {
+									detailStatusItem("二进制文件", "已启用", detailToneSuccess)
+								} else {
+									detailStatusItem("二进制文件", "已禁用", detailToneDanger)
+								}
+								detailStatusItem("上游检查器", checkerTypeLabel(det.CheckerTypeID), detailToneInfo)
+								if det.SkipCheckUpstream {
+									detailStatusItem("跳过上游检查", "已跳过", detailToneDanger)
+								} else {
+									detailStatusItem("跳过上游检查", "未跳过", detailToneSuccess)
+								}
+							})
+							// 分隔线
+							ui.Divider()
+							// AUR 信息 / 上游信息 双栏
+							ui.Row().Style(s.Of(s.Direction(s.Horizontal), s.Align(s.Start), s.Gap(16), s.Width(s.Fill))).Children(func() {
+								detailSideCard("AUR 信息", [][2]string{
+									{"AUR 版本", optStr(det.AurVersion)},
+									{"AUR License", optStr(det.AurLicenseName)},
+									{"最后提交", formatUnix(det.AurLastUpdated)},
+								})
+								detailSideCard("上游信息", [][2]string{
+									{"上游版本", optStr(det.UpstreamVersion)},
+									{"上游 License", optStr(det.UpstreamLicenseName)},
+									{"上次检查", formatUnix(det.UpstreamLastChecked)},
+								})
+							})
+							// 同步/检查错误（有值时显示）
+							if e := d.entry.Get(); e != nil {
+								if e.AurSyncError != nil && strings.TrimSpace(*e.AurSyncError) != "" {
+									ui.Text("AUR 同步错误：" + strings.TrimSpace(*e.AurSyncError)).Style(sDanger)
+								}
+								if e.UpstreamCheckError != nil && strings.TrimSpace(*e.UpstreamCheckError) != "" {
+									ui.Text("上游检查错误：" + strings.TrimSpace(*e.UpstreamCheckError)).Style(sDanger)
+								}
+							}
 						})
-						detailSideCard("上游信息", [][2]string{
-							{"上游版本", optStr(det.UpstreamVersion)},
-							{"上游 License", optStr(det.UpstreamLicenseName)},
-							{"上次检查", formatUnix(det.UpstreamLastChecked)},
-						})
 					})
-					// 同步/检查错误（有值时显示）
-					if e := d.entry.Get(); e != nil {
-						if e.AurSyncError != nil && strings.TrimSpace(*e.AurSyncError) != "" {
-							ui.Text("AUR 同步错误：" + strings.TrimSpace(*e.AurSyncError)).Style(sDanger)
-						}
-						if e.UpstreamCheckError != nil && strings.TrimSpace(*e.UpstreamCheckError) != "" {
-							ui.Text("上游检查错误：" + strings.TrimSpace(*e.UpstreamCheckError)).Style(sDanger)
-						}
+					// 底部工具栏
+					d.renderFooterToolbar()
+				})
+				detailToolBtn(ic.ArrowRight, "下一个", func() bool { return next == nil }, func() {
+					if n := d.next.Peek(); n != nil {
+						d.openDetail(*n)
 					}
 				})
 			})
-			// 底部工具栏
-			d.renderFooterToolbar()
 		})
 	})
 }

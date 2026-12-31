@@ -149,6 +149,63 @@ func TestPackagesSearchAndDetail(t *testing.T) {
 	}
 }
 
+// TestDetailDialogPrevNextFollowFilteredList 校验详情弹窗两侧的上一个/下一个按钮：
+// 无筛选时按默认全量列表导航，有筛选条件时按筛选后的列表导航。
+func TestDetailDialogPrevNextFollowFilteredList(t *testing.T) {
+	a, _ := newTestApp(t)
+	tt := ui.NewTester(a.view, 1400, 950)
+	tt.Frame()
+	a.router.Push("/packages")
+	tt.Frame()
+	a.pkgDetail.openDetail("demo-bin")
+	tt.Frame()
+	if p := a.pkgDetail.prev.Get(); p == nil || *p != "alpha" {
+		t.Fatalf("默认列表 demo-bin 的上一个应为 alpha，实际 %v", p)
+	}
+	if a.pkgDetail.next.Get() != nil {
+		t.Fatalf("默认列表 demo-bin 不应有下一个")
+	}
+	if err := tt.Click("上一个"); err != nil {
+		t.Fatalf("点击上一个失败: %v", err)
+	}
+	tt.Frame()
+	if got := a.pkgDetail.name.Get(); got != "alpha" {
+		t.Fatalf("切换到上一个后应为 alpha，实际 %q", got)
+	}
+	if a.pkgDetail.prev.Get() != nil || a.pkgDetail.next.Get() == nil || *a.pkgDetail.next.Get() != "demo-bin" {
+		t.Fatalf("alpha 的相邻导航不符: prev=%v next=%v", a.pkgDetail.prev.Get(), a.pkgDetail.next.Get())
+	}
+	a.pkgDetail.open.Set(false)
+	tt.Frame()
+
+	// 搜索筛选后仅剩 demo-bin，不应再有上一个/下一个。
+	a.pkgP.query.Set("demo")
+	tt.Frame()
+	a.pkgDetail.openDetail("demo-bin")
+	tt.Frame()
+	if a.pkgDetail.prev.Get() != nil || a.pkgDetail.next.Get() != nil {
+		t.Fatalf("筛选后仅剩一项时不应有相邻导航: prev=%v next=%v", a.pkgDetail.prev.Get(), a.pkgDetail.next.Get())
+	}
+
+	// 快速筛选“上游URL为空”只命中 alpha；不在筛选结果内的包不应有相邻导航。
+	a.pkgP.query.Set("")
+	a.pkgP.quickF.Add(qfUpstreamURLEmpty)
+	tt.Frame()
+	a.pkgDetail.openDetail("alpha")
+	tt.Frame()
+	if a.pkgDetail.prev.Get() != nil || a.pkgDetail.next.Get() != nil {
+		t.Fatalf("筛选结果仅 alpha 时不应有相邻导航: prev=%v next=%v", a.pkgDetail.prev.Get(), a.pkgDetail.next.Get())
+	}
+	a.pkgDetail.openDetail("demo-bin")
+	tt.Frame()
+	if a.pkgDetail.prev.Get() != nil || a.pkgDetail.next.Get() != nil {
+		t.Fatalf("不在筛选结果中的包不应有相邻导航: prev=%v next=%v", a.pkgDetail.prev.Get(), a.pkgDetail.next.Get())
+	}
+	if w := tt.OwnedWrites(); len(w) != 0 {
+		t.Fatalf("存在响应式写入违规: %v", w)
+	}
+}
+
 func TestPkgFormAddAndEdit(t *testing.T) {
 	a, st := newTestApp(t)
 	tt := ui.NewTester(a.view, 1400, 950)
