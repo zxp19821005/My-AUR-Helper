@@ -14,6 +14,7 @@ import (
 var settingCategories = []struct{ key, label string }{
 	{"general", "常规"},
 	{"display", "显示设置"},
+	{"theme", "主题"},
 	{"list", "列表分页"},
 	{"aur", "AUR"},
 	{"checker", "检查器"},
@@ -75,6 +76,14 @@ func (p *settingsPage) reload() {
 		p.drafts[buttonModeSettingKey] = ui.NewSignal("")
 	}
 	p.drafts[buttonModeSettingKey].Set(saved[buttonModeSettingKey])
+	// 主题设置同理：未写入时以当前主题为初始值。
+	if _, ok := saved[themeSettingKey]; !ok {
+		saved[themeSettingKey] = p.a.theme.Peek()
+	}
+	if _, ok := p.drafts[themeSettingKey]; !ok {
+		p.drafts[themeSettingKey] = ui.NewSignal("")
+	}
+	p.drafts[themeSettingKey].Set(saved[themeSettingKey])
 	p.saved = saved
 	p.items.Set(items)
 }
@@ -121,10 +130,13 @@ func (p *settingsPage) categoryItems(cat string) []model.Setting {
 
 func (p *settingsPage) renderCategory(cat string) {
 	ui.Column().Style(s.Of(s.Grow(1), s.Height(0), s.Gap(10))).Children(func() {
-		ui.ScrollView().Style(s.Of(s.Grow(1), s.Height(0), s.Width(s.Fill))).Children(func() {
-			if cat == "display" {
+		ui.ScrollView().Style(s.Of(s.Grow(1), s.Height(0), s.Width(s.Fill))).Scrollbars(false).Children(func() {
+			switch cat {
+			case "display":
 				p.renderDisplaySettings()
-			} else {
+			case "theme":
+				p.renderThemeSettings()
+			default:
 				ui.Form(func() {
 					for _, st := range p.categoryItems(cat) {
 						setting := st
@@ -152,6 +164,10 @@ func (p *settingsPage) renderCategory(cat string) {
 func (p *settingsPage) saveCategory(cat string) {
 	if cat == "display" {
 		p.saveDisplaySettings()
+		return
+	}
+	if cat == "theme" {
+		p.saveThemeSettings()
 		return
 	}
 	items := p.categoryItems(cat)
@@ -226,6 +242,14 @@ func (p *settingsPage) resetCategory(cat string) {
 	if cat == "display" {
 		p.draft(buttonModeSettingKey).Set(p.saved[buttonModeSettingKey])
 		p.msg.Set("已重置为上次保存的值")
+		return
+	}
+	if cat == "theme" {
+		val := p.saved[themeSettingKey]
+		p.draft(themeSettingKey).Set(val)
+		p.a.theme.Set(val)
+		applyTheme(ui.Current(), val)
+		p.msg.Set("已重置为上次保存的主题：" + themeOptionName(val))
 		return
 	}
 	for _, st := range p.categoryItems(cat) {

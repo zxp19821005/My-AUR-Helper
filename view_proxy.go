@@ -200,7 +200,7 @@ func (p *proxyPage) renderTable() {
 		case 8:
 			ui.Text(optStr(it.LastTestStatus))
 		}
-	}).SelectMany(p.chosen).Toggles().RowHeight(34).
+	}).SelectMany(p.chosen).Toggles().RowHeight(34).Scrollbars(false).
 		OnActivate(func(it model.ProxyInfo) { p.openEdit(it.ProxyID) }).
 		RowLabel(func(it model.ProxyInfo) string { return it.ProxyName }).
 		Label("代理列表").Style(sTable)

@@ -3,6 +3,7 @@ package main
 
 import (
 	"fmt"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -33,9 +34,14 @@ var (
 	sTextScroll = s.Of(s.Width(s.Fill), s.MaxHeight(380), s.Padding(8), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(6))
 	sMono       = s.Of(s.FontSize(12))
 	sScrollPage = s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Gap(10))
-	sStatusBar  = s.Of(s.Direction(s.Horizontal), s.Gap(10), s.Align(s.Center), s.Width(s.Fill),
-		s.Padding(10, 12), s.Background(s.Palette.Surface), s.BorderWidth(1),
+	sStatusBar  = s.Of(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center), s.Width(s.Fill),
+		s.Padding(6, 10), s.Background(s.Palette.Surface), s.BorderWidth(1),
 		s.BorderColor(s.Palette.Border), s.Radius(10))
+	sDash     = s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Padding(12), s.Gap(8))
+	sDashCard = s.Of(s.Grow(1), s.MinWidth(0), s.Padding(8, 10), s.Gap(6), s.BorderWidth(1),
+		s.BorderColor(s.Palette.Border), s.Radius(8), s.Background(s.Palette.Surface))
+	sDashNum    = s.Of(s.FontSize(19), s.FontWeight(s.Bold), s.NoWrap(true))
+	sDashTitle  = s.Of(s.FontSize(13), s.FontWeight(s.Bold))
 	sSidebarCol = s.Of(s.Width(204), s.Height(s.Fill), s.Direction(s.Vertical), s.Gap(4),
 		s.Padding(10, 8), s.Background(s.Palette.Surface), s.BorderWidth(1),
 		s.BorderColor(s.Palette.Border))
@@ -116,32 +122,12 @@ func (a *app) taskBar() {
 		ui.Text(a.taskText).Style(sMuted)
 		btn(a, ic.Clear, "取消任务").Disabled(func() bool { return !a.running.Get() }).OnClick(a.stopTask)
 		ui.Spacer()
-		btn(a, func() *ui.SVG {
-			if a.dark.Get() {
-				return ic.Sun
-			}
-			return ic.Moon
-		}, func() string {
-			if a.dark.Get() {
-				return "浅色主题"
-			}
-			return "深色主题"
-		}).OnClick(func() {
-			ctx := ui.Current()
-			if a.dark.Peek() {
-				a.dark.Set(false)
-				ctx.SetTheme(appLightTheme())
-			} else {
-				a.dark.Set(true)
-				ctx.SetTheme(appDarkTheme())
-			}
-		})
 		ui.Text(func() string {
 			if a.dbPath == "" {
 				return ""
 			}
-			return "数据库: " + a.dbPath
-		}).Style(sMuted)
+			return "数据库: " + filepath.Base(a.dbPath)
+		}).Tooltip(a.dbPath).Style(sMuted)
 	})
 }
 

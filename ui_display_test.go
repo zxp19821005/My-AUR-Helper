@@ -112,3 +112,40 @@ func TestWindowIconPNGResized(t *testing.T) {
 		t.Fatalf("窗口图标尺寸不符: %dx%d", cfg.Width, cfg.Height)
 	}
 }
+
+// TestThemeCategoryAndPersistence 验证设置页「主题」分类列出多个主题，点击即时应用并写库，
+// 且状态栏不再有旧的主题切换按钮。
+func TestThemeCategoryAndPersistence(t *testing.T) {
+	a, st := newTestApp(t)
+	tt := ui.NewTester(a.view, 1400, 950)
+	tt.Frame()
+	if tt.HasText("浅色主题") || tt.HasText("深色主题") {
+		t.Fatalf("状态栏不应再包含主题切换按钮: %v", tt.Texts())
+	}
+	a.router.Push("/settings")
+	tt.Frame()
+	if err := tt.Click("主题"); err != nil {
+		t.Fatalf("点击主题标签失败: %v", err)
+	}
+	tt.Frame()
+	for _, name := range []string{"跟随系统", "深色主题", "浅色主题", "One Dark", "Nord", "Dracula", "Gruvbox", "Catppuccin"} {
+		if !tt.HasText(name) {
+			t.Fatalf("主题设置缺少选项 %q: %v", name, tt.Texts())
+		}
+	}
+	if err := tt.Click("Nord"); err != nil {
+		t.Fatalf("点击 Nord 主题失败: %v", err)
+	}
+	tt.Frame()
+	if a.theme.Peek() != themeNord {
+		t.Fatalf("切换主题后信号未更新: %q", a.theme.Peek())
+	}
+	got, err := st.GetSetting(themeSettingKey)
+	if err != nil || got == nil || got.Value != themeNord || got.Category != "theme" {
+		t.Fatalf("主题设置未持久化: %+v %v", got, err)
+	}
+	// 纯函数校验主题键归一化与名称。
+	if normalizeThemeKey("unknown") != themeDark || themeOptionName(themeOneDark) != "One Dark" {
+		t.Fatal("主题键归一化或名称映射有误")
+	}
+}

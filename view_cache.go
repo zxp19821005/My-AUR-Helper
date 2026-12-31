@@ -148,7 +148,7 @@ func (p *cachePage) renderTable() {
 		case 5:
 			ui.Text(it.CacheDirectory).Style(s.Of(s.NoWrap(true)))
 		}
-	}).SelectMany(p.chosen).Toggles().RowHeight(34).
+	}).SelectMany(p.chosen).Toggles().RowHeight(34).Scrollbars(false).
 		RowLabel(func(it model.CacheSoftwareEntry) string { return it.Filename }).
 		Label("缓存列表").Style(sTable)
 }

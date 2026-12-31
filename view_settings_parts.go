@@ -34,6 +34,92 @@ func (p *settingsPage) renderDisplaySettings() {
 	})
 }
 
+// renderThemeSettings 渲染主题设置：多张主题卡片（跟随系统/深色/浅色及常见配色预设），
+// 点击即应用并写入数据库。
+func (p *settingsPage) renderThemeSettings() {
+	ui.Column().Style(s.Of(s.Gap(8), s.Width(s.Fill))).Children(func() {
+		ui.Text("界面主题").Style(sSubTitle)
+		ui.Text("选择后立即生效并保存：跟随系统外观，或使用内置配色（One Dark / Nord / Dracula / Gruvbox / Catppuccin）。").Style(sMuted)
+		opts := themeOptions
+		for i := 0; i < len(opts); i += 4 {
+			end := i + 4
+			if end > len(opts) {
+				end = len(opts)
+			}
+			row := opts[i:end]
+			ui.Row().Style(s.Of(s.Direction(s.Horizontal), s.Gap(8), s.Width(s.Fill))).Children(func() {
+				for _, opt := range row {
+					opt := opt
+					themeCard(p, opt)
+				}
+			})
+		}
+	})
+}
+
+// themeCard 渲染单张主题卡片；选中态使用主按钮高亮，点击立即应用并持久化。
+func themeCard(p *settingsPage, opt themeOption) {
+	ui.Dynamic(func() {
+		selected := normalizeThemeKey(p.draft(themeSettingKey).Get()) == opt.key
+		var b ui.Element
+		if selected {
+			b = ui.PrimaryButton("")
+		} else {
+			b = ui.Button("")
+		}
+		b.Label(opt.label).Tooltip("切换到 " + opt.label)
+		b.Style(s.Of(s.Grow(1), s.Padding(8, 10)))
+		b.Children(func() {
+			ui.Row().Style(s.Of(s.Direction(s.Horizontal), s.Gap(5), s.Align(s.Center))).Children(func() {
+				swatches := themeSwatches(opt)
+				for _, c := range swatches {
+					ui.Column().Style(s.Of(s.Width(12), s.Height(12), s.Radius(3), s.Background(c),
+						s.BorderWidth(1), s.BorderColor(s.Palette.Border))).Children(func() {})
+				}
+				ui.Text(opt.label).Style(s.Of(s.FontSize(12), s.NoWrap(true)))
+				if selected {
+					ui.Icon(ic.Check).Style(s.Of(s.Width(14), s.Height(14)))
+				}
+			})
+		})
+		b.OnClick(func() {
+			if err := p.a.setSvc.SetSettingWithMeta(themeSettingKey, opt.key,
+				"界面主题（system/dark/light/one_dark/nord/dracula/gruvbox/catppuccin）", "theme"); err != nil {
+				p.msg.Set("保存主题失败: " + err.Error())
+				return
+			}
+			p.draft(themeSettingKey).Set(opt.key)
+			p.saved[themeSettingKey] = opt.key
+			p.a.theme.Set(opt.key)
+			applyTheme(ui.Current(), opt.key)
+			p.msg.Set("主题已切换：" + opt.label)
+		})
+	})
+}
+
+// themeSwatches 返回主题卡片的预览色块（背景、表面、强调色）。
+func themeSwatches(opt themeOption) []s.Color {
+	if opt.key == themeSystem {
+		return []s.Color{s.Hex("#f6f6fb"), s.Hex("#2e3440"), s.Hex("#6c63ff")}
+	}
+	c := opt.colors
+	return []s.Color{s.Hex(c.bg), s.Hex(c.surface), s.Hex(c.accent)}
+}
+
+// saveThemeSettings 持久化当前草稿选中的主题并应用到窗口（卡片点击时已即时保存）。
+func (p *settingsPage) saveThemeSettings() {
+	val := normalizeThemeKey(p.draft(themeSettingKey).Peek())
+	if err := p.a.setSvc.SetSettingWithMeta(themeSettingKey, val,
+		"界面主题（system/dark/light/one_dark/nord/dracula/gruvbox/catppuccin）", "theme"); err != nil {
+		p.msg.Set("保存主题失败: " + err.Error())
+		return
+	}
+	p.saved[themeSettingKey] = val
+	p.a.theme.Set(val)
+	applyTheme(ui.Current(), val)
+	p.msg.Set("主题已保存：" + themeOptionName(val))
+}
+
 // settingLabel 返回字段显示名（优先使用库内描述）。
 func settingLabel(st model.Setting) string {
 	if st.Description != nil && strings.TrimSpace(*st.Description) != "" {

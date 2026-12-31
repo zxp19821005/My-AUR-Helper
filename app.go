@@ -33,7 +33,7 @@ type app struct {
 
 	router  *ui.Router
 	page    *ui.Signal[string]
-	dark    *ui.Signal[bool]
+	theme   *ui.Signal[string]
 	btnMode *ui.Signal[string]
 
 	running  *ui.Signal[bool]
@@ -74,8 +74,10 @@ type app struct {
 // newApp 组装服务与页面状态；缓存管理器可为 nil（测试时禁用缓存）。
 func newApp(st *store.Store, dbPath string, cacheMgr *cache.Manager) *app {
 	btnMode := buttonModeBoth
+	themeKey := themeDark
 	if st != nil {
 		btnMode = loadButtonMode(st)
+		themeKey = loadThemeSetting(st)
 	}
 	a := &app{
 		dbPath: dbPath, st: st, cacheMgr: cacheMgr,
@@ -86,7 +88,7 @@ func newApp(st *store.Store, dbPath string, cacheMgr *cache.Manager) *app {
 		logs:   &service.LogService{Store: st}, proxy: service.NewProxyService(st),
 		upd: service.NewSoftwareUpdateService(st), syncSvc: service.NewSyncService(st),
 		chk:  service.NewCheckService(st),
-		page: ui.NewSignal("/"), dark: ui.NewSignal(true),
+		page: ui.NewSignal("/"), theme: ui.NewSignal(themeKey),
 		btnMode: ui.NewSignal(btnMode),
 		running: ui.NewSignal(false), progress: ui.NewSignal(0.0), taskText: ui.NewSignal("就绪"),
 		confirmOpen: ui.NewSignal(false), confirmTitle: ui.NewSignal(""), confirmMsg: ui.NewSignal(""),
@@ -114,7 +116,7 @@ func newApp(st *store.Store, dbPath string, cacheMgr *cache.Manager) *app {
 
 // view 是主窗口视图函数（只执行一次）。
 func (a *app) view() {
-	ui.Current().SetTheme(themeFor(a.dark.Peek()))
+	applyTheme(ui.Current(), a.theme.Peek())
 	ui.Row().Style(sRoot).Children(func() {
 		ui.Column().Style(sSidebarCol).Children(func() {
 			ui.Row().Style(sBrand).Children(func() {

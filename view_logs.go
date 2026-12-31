@@ -159,7 +159,7 @@ func (p *logsPage) renderTable() {
 		case 3:
 			ui.Text(it.Message).Style(s.Of(s.NoWrap(true)))
 		}
-	}).RowHeight(30).Label("日志列表").Style(sTable)
+	}).RowHeight(30).Scrollbars(false).Label("日志列表").Style(sTable)
 }
 
 func (p *logsPage) renderFooter() {

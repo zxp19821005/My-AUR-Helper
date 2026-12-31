@@ -15,9 +15,10 @@ import (
 )
 
 func (p *dashboardPage) renderTools() {
-	ui.Column().Style(sCard).Children(func() {
-		ui.Text("维护工具").Style(sSubTitle)
-		ui.Row().Style(s.Of(s.Direction(s.Horizontal), s.Gap(8))).Children(func() {
+	ui.Column().Style(s.Of(s.Padding(8, 12), s.Gap(6), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+		s.Radius(8), s.Background(s.Palette.Surface))).Children(func() {
+		ui.Text("维护工具").Style(sDashTitle)
+		ui.Row().Style(s.Of(s.Direction(s.Horizontal), s.Gap(6))).Children(func() {
 			btn(p.a, ic.Check, "校验上游 URL").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
 				c := ui.Current()
 				p.a.startTask(c, "校验上游 URL 可用性…", func(ctx context.Context, report func(string, float64)) string {
@@ -97,6 +98,8 @@ func (p *dashboardPage) renderTools() {
 					})
 				})
 			})
+		})
+		ui.Row().Style(s.Of(s.Direction(s.Horizontal), s.Gap(6))).Children(func() {
 			btn(p.a, ic.Packages, "查询已安装包").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
 				c := ui.Current()
 				p.a.runAsyncText(c, "已安装的 Arch 软件包", func(ctx context.Context) (string, error) {

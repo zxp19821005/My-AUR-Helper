@@ -44,7 +44,7 @@ func (p *dashboardPage) ratio() float64 {
 func (p *dashboardPage) render() {
 	ui.Dynamic(func() {
 		_ = p.stats.Get()
-		ui.Column().Style(sPage).Children(func() {
+		ui.Column().Style(sDash).Children(func() {
 			pageHeader(ic.Dashboard, "仪表盘", "软件包、备份、缓存与代理的总览", func() {
 				btn(p.a, ic.Refresh, "刷新").OnClick(p.reload)
 			})
@@ -59,25 +59,19 @@ func (p *dashboardPage) render() {
 	})
 }
 
-// statCard 渲染一张带语义图标的统计卡片。
+// statCard 渲染一张紧凑统计卡片（图标 + 名称 + 数值），说明文字放在悬停提示中。
 func statCard(icon *ui.SVG, label, value, hint string) {
-	ui.Column().Style(s.Of(s.Grow(1), s.Padding(14), s.Gap(8), s.BorderWidth(1),
-		s.BorderColor(s.Palette.Border), s.Radius(10), s.Background(s.Palette.Surface))).Children(func() {
-		ui.Row().Style(sRow).Children(func() {
-			if icon != nil {
-				ui.Column().Style(s.Of(s.Width(34), s.Height(34), s.Align(s.Center), s.Justify(s.Center),
-					s.Background(s.Palette.Accent.Alpha(0.16)), s.Radius(8))).Children(func() {
-					ui.Icon(icon).Style(s.Of(s.Width(18), s.Height(18), s.TextColor(s.Palette.Accent)))
-				})
-			}
-			ui.Column().Style(s.Of(s.Gap(2))).Children(func() {
-				ui.Text(label).Style(sMuted)
-				ui.Text(value).Style(sCardNum)
+	ui.Row().Style(sDashCard).Tooltip(hint).Children(func() {
+		if icon != nil {
+			ui.Column().Style(s.Of(s.Width(28), s.Height(28), s.Align(s.Center), s.Justify(s.Center),
+				s.Background(s.Palette.Accent.Alpha(0.16)), s.Radius(7))).Children(func() {
+				ui.Icon(icon).Style(s.Of(s.Width(16), s.Height(16), s.TextColor(s.Palette.Accent)))
 			})
-		})
-		if hint != "" {
-			ui.Text(hint).Style(sMuted)
 		}
+		ui.Column().Style(s.Of(s.MinWidth(0), s.Gap(0))).Children(func() {
+			ui.Text(label).Style(s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.NoWrap(true)))
+			ui.Text(value).Style(sDashNum)
+		})
 	})
 }
 
@@ -103,13 +97,15 @@ func (p *dashboardPage) renderCards() {
 	ui.Row().Style(sRowFill).Children(func() {
 		statCard(ic.Licenses, "许可证", fmt.Sprintf("%d", get(func(x *model.DashboardStats) int64 { return x.LicenseTotal })), "enum_licenses")
 		statCard(ic.Languages, "编程语言", fmt.Sprintf("%d", get(func(x *model.DashboardStats) int64 { return x.LanguageTotal })), "enum_programming_languages")
-		statCard(ic.MemoryStick, "数据库", p.a.dbPath, "")
+		statCard(ic.MemoryStick, "数据库", "已连接", p.a.dbPath)
 	})
 }
 
 func (p *dashboardPage) renderOutdated() {
-	ui.Column().Style(sCard).Children(func() {
-		ui.Text("软件更新占比").Style(sSubTitle)
+	ui.Row().Style(s.Of(s.Direction(s.Horizontal), s.Gap(12), s.Align(s.Center), s.Width(s.Fill),
+		s.Padding(8, 12), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(8),
+		s.Background(s.Palette.Surface))).Children(func() {
+		ui.Text("软件更新占比").Style(sDashTitle)
 		ui.Text(func() string {
 			st := p.stats.Get()
 			if st == nil || st.PkgTotal == 0 {
@@ -117,32 +113,41 @@ func (p *dashboardPage) renderOutdated() {
 			}
 			return fmt.Sprintf("需更新 %d / 总计 %d（%.1f%%）", st.PkgOutdated, st.PkgTotal, p.ratio()*100)
 		}).Style(sMuted)
-		ui.ProgressBar(ui.NewMemoFunc(p.ratio, nil)).Style(s.Of(s.Width(s.Fill), s.Height(10))).Label("软件更新占比")
+		ui.ProgressBar(ui.NewMemoFunc(p.ratio, nil)).Style(s.Of(s.Grow(1), s.Height(8))).Label("软件更新占比")
 	})
 }
 
 func (p *dashboardPage) renderEntries() {
-	entries := []struct {
+	type entry struct {
 		label, path string
 		icon        *ui.SVG
-	}{
-		{"软件管理", "/packages", ic.Packages},
-		{"软件更新", "/updates", ic.Updates},
-		{"备份管理", "/backup", ic.Backup},
-		{"缓存管理", "/cache", ic.Cache},
-		{"代理设置", "/proxy", ic.Proxy},
-		{"设置", "/settings", ic.Settings},
-		{"许可证管理", "/licenses", ic.Licenses},
-		{"编程语言管理", "/languages", ic.Languages},
-		{"日志查看", "/logs", ic.Logs},
 	}
-	ui.Column().Style(sCard).Children(func() {
-		ui.Text("模块入口").Style(sSubTitle)
-		ui.Row().Style(s.Of(s.Direction(s.Horizontal), s.Gap(8))).Children(func() {
-			for _, e := range entries {
-				path := e.path
-				btn(p.a, e.icon, e.label).OnClick(func() { p.a.router.Push(path) })
-			}
-		})
+	rows := [][]entry{
+		{
+			{"软件管理", "/packages", ic.Packages},
+			{"软件更新", "/updates", ic.Updates},
+			{"备份管理", "/backup", ic.Backup},
+			{"缓存管理", "/cache", ic.Cache},
+			{"代理设置", "/proxy", ic.Proxy},
+		},
+		{
+			{"设置", "/settings", ic.Settings},
+			{"许可证管理", "/licenses", ic.Licenses},
+			{"编程语言管理", "/languages", ic.Languages},
+			{"日志查看", "/logs", ic.Logs},
+		},
+	}
+	ui.Column().Style(s.Of(s.Padding(8, 12), s.Gap(6), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+		s.Radius(8), s.Background(s.Palette.Surface))).Children(func() {
+		ui.Text("模块入口").Style(sDashTitle)
+		for _, row := range rows {
+			items := row
+			ui.Row().Style(s.Of(s.Direction(s.Horizontal), s.Gap(6))).Children(func() {
+				for _, e := range items {
+					path := e.path
+					btn(p.a, e.icon, e.label).OnClick(func() { p.a.router.Push(path) })
+				}
+			})
+		}
 	})
 }

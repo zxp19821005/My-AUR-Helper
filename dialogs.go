@@ -35,7 +35,7 @@ func (a *app) renderDialogs() {
 		panel.Label(a.textTitle.Peek())
 		panel.Style(sTextPanel)
 		ui.Text(a.textTitle).Style(sTitle)
-		ui.ScrollView().Style(sTextScroll).Children(func() {
+		ui.ScrollView().Style(sTextScroll).Scrollbars(false).Children(func() {
 			ui.Text(a.textContent).Style(sMono)
 		})
 		ui.Row().Style(sRowEnd).Children(func() {

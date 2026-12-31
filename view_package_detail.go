@@ -84,7 +84,7 @@ func (d *detailPage) render(pkgname string) {
 				ui.Text(d.errMsg).Style(sDanger)
 			})
 			ui.Show(func() bool { return d.detail.Get() != nil }, func() {
-				ui.ScrollView().Style(s.Of(s.Grow(1), s.Height(0), s.Width(s.Fill))).Children(func() {
+				ui.ScrollView().Style(s.Of(s.Grow(1), s.Height(0), s.Width(s.Fill))).Scrollbars(false).Children(func() {
 					ui.Column().Style(s.Of(s.Gap(12), s.Width(s.Fill), s.Padding(0, 8, 0, 8))).Children(func() {
 						d.renderInfo()
 						ui.Text("检查状态").Style(sSubTitle)

@@ -161,7 +161,7 @@ func (p *licensePage) renderTable() {
 		} else {
 			ui.Text(it.FullName)
 		}
-	}).Select(p.selected).RowHeight(34).
+	}).Select(p.selected).RowHeight(34).Scrollbars(false).
 		RowLabel(func(it model.EnumLicense) string { return it.SPDXID }).
 		Label("许可证列表").Style(sTable)
 }

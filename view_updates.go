@@ -211,7 +211,7 @@ func (p *updatesPage) renderTable() {
 		case 7:
 			ui.Text(optStr(it.PkgbuildPath)).Style(s.Of(s.NoWrap(true)))
 		}
-	}).SelectMany(p.chosen).Toggles().RowHeight(34).
+	}).SelectMany(p.chosen).Toggles().RowHeight(34).Scrollbars(false).
 		RowLabel(func(it model.SoftwareUpdateItem) string { return it.Pkgname }).
 		Label("更新列表").Style(sTable)
 }
@@ -244,7 +244,7 @@ func (p *updatesPage) renderPreviewDialog() {
 		panel.Label("更新预览")
 		panel.Style(s.Of(s.Width(820), s.MaxWidth(820)))
 		ui.Text("PKGBUILD 更新预览（dry-run，未写盘）").Style(sTitle)
-		ui.ScrollView().Style(s.Of(s.Width(s.Fill), s.MaxHeight(460))).Children(func() {
+		ui.ScrollView().Style(s.Of(s.Width(s.Fill), s.MaxHeight(460))).Scrollbars(false).Children(func() {
 			for _, pv := range p.previews.Peek() {
 				ui.Column().Style(s.Of(s.Padding(8), s.Gap(4), s.Width(s.Fill), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(6))).Children(func() {
 					ui.Text(pv.Pkgname).Style(sSubTitle)

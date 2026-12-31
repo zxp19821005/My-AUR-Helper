@@ -145,7 +145,7 @@ func (p *languagePage) renderTable() {
 		} else {
 			ui.Text(optStr(it.ShortName))
 		}
-	}).Select(p.selected).RowHeight(34).
+	}).Select(p.selected).RowHeight(34).Scrollbars(false).
 		RowLabel(func(it model.EnumProgrammingLanguage) string { return it.Name }).
 		Label("语言列表").Style(sTable)
 }

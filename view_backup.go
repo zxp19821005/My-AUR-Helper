@@ -177,7 +177,7 @@ func (p *backupPage) renderTable() {
 		case 6:
 			ui.Text(it.FullPath).Style(s.Of(s.NoWrap(true)))
 		}
-	}).SelectMany(p.chosen).Toggles().RowHeight(34).
+	}).SelectMany(p.chosen).Toggles().RowHeight(34).Scrollbars(false).
 		RowLabel(func(it model.BackupSoftwareEntry) string { return it.Filename }).
 		Label("备份列表").Style(sTable)
 }

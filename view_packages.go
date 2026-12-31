@@ -211,7 +211,7 @@ func (p *packagesPage) renderTable() {
 		case 6:
 			ui.Text(statusLabel(it.IsOutdated))
 		}
-	}).Sort(p.order).SelectMany(p.chosen).Toggles().RowHeight(34).
+	}).Sort(p.order).SelectMany(p.chosen).Toggles().RowHeight(34).Scrollbars(false).
 		OnActivate(func(it model.SoftwareListEntry) {
 			p.a.router.Push("/packages/" + it.Pkgname)
 		}).RowLabel(func(it model.SoftwareListEntry) string { return it.Pkgname }).
