@@ -4,7 +4,7 @@ Arch Linux AUR 助手，使用 **Go + [MyGo](https://mygo.run/) 原生 UI** 重�
 
 旧版 Tauri + Rust 实现已归档：<https://github.com/zxp19821005/My-AUR-Helper-Tauri-Rust>
 
-## 当前状态：P3 页面替换与数据兼容完成
+## 当前状态：P4 打包与替换旧 Tauri 版完成
 
 已完成 P1 基础领域层：`internal/version`（T001–T051）、`internal/apperr`、`internal/model`、`internal/cache`（T124–T129）、`internal/store`（SQLite schema/迁移/CRUD/AUR 同步，T104–T123、T162–T164）。
 
@@ -16,7 +16,13 @@ Arch Linux AUR 助手，使用 **Go + [MyGo](https://mygo.run/) 原生 UI** 重�
 - 数据兼容：直接打开旧库并迁移，`list_software_view` 返回 2030 条，`is_outdated=1` 数量与旧版一致（302）
 - 无窗口 UI 测试（`ui.NewTester`）覆盖各页面渲染与核心交互，并含旧库副本端到端测试
 
-详细验证结果见 [`docs/P3_REPORT.md`](docs/P3_REPORT.md)（此前阶段见 P0/P1/P2 报告）。
+已完成 P4 打包与本机替换：
+
+- 版本 `0.2.0`：`./dev.sh build` 生成二进制/tar.gz/deb/rpm/PKGBUILD，`./dev.sh package` 用 `makepkg` 生成 Arch 安装包，`./dev.sh install` 安装到 `~/.local/my-aur-helper.app` 并替换旧 Tauri 版桌面入口
+- 真实旧库首次启动验证通过：迁移后 `software_info=2030`、`is_outdated=302` 与旧版一致，日志正常写入 `~/.config/com.zxp19821005.aur-helper/logs`
+- 旧仓 `My-AUR-Helper-Tauri-Rust` README 归档说明已存在并指向本仓库
+
+详细验证结果见 [`docs/P4_REPORT.md`](docs/P4_REPORT.md)（此前阶段见 P0/P1/P2/P3 报告）。
 
 ## 运行
 
@@ -24,8 +30,10 @@ Arch Linux AUR 助手，使用 **Go + [MyGo](https://mygo.run/) 原生 UI** 重�
 # 开发模式：自动准备旧库副本、编译并运行，支持热重载（改代码自动重编译重启）
 ./dev.sh
 
-# 其他命令：打包 / 测试 / 格式+vet+测试 / 清理
-./dev.sh build
+# 其他命令：打包 / 安装 / Arch 包 / 测试 / 格式+vet+测试 / 清理
+./dev.sh build      # 生成 build/linux-amd64/ 下的二进制与安装介质
+./dev.sh install    # 用户级安装并替换旧版桌面入口（无需 root）
+./dev.sh package    # 用 makepkg 生成 .pkg.tar.zst（Arch 安装包）
 ./dev.sh test
 ./dev.sh check
 
@@ -46,4 +54,5 @@ go tool mygo build
 - [`docs/P1_REPORT.md`](docs/P1_REPORT.md)：P1 基础领域层移植与旧库兼容验证结果
 - [`docs/P2_REPORT.md`](docs/P2_REPORT.md)：P2 检查器/AUR/代理/服务管线移植与验证结果
 - [`docs/P3_REPORT.md`](docs/P3_REPORT.md)：P3 MyGo 页面替换、88 命令覆盖对照与旧库兼容验证
+- [`docs/P4_REPORT.md`](docs/P4_REPORT.md)：P4 打包产物、本机替换旧 Tauri 版与真实旧库启动验证
 - [`legacy-db/README.md`](legacy-db/README.md)：脱敏旧库快照说明

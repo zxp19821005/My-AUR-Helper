@@ -7,6 +7,9 @@
 #     改动后自动重新编译并重启应用；编译失败时保留旧进程继续运行。
 #     终端交互：输入 r 回车手动重建重启，c 回车清屏，q 回车退出。
 #   - build：打包构建（go tool mygo build，产物在 build/linux-amd64/）。
+#   - install：构建并安装到当前用户（~/.local/my-aur-helper.app），
+#              写入桌面入口替换旧 Tauri 版（无需 root）。
+#   - package：构建并用 makepkg 生成 Arch Linux 安装包（.pkg.tar.zst）。
 #   - test ：运行全部 Go 测试（含无窗口 UI 测试）。
 #   - check：格式检查 + go vet + 测试。
 #   - clean：清理 build/ 与 .mygo/ 产物。
@@ -86,6 +89,8 @@ usage() {
           监听 Go 源码/mygo.json/resources，改动后自动重编译并重启；
           编译失败时保留旧窗口继续运行；终端按 r 重建、c 清屏、q 退出
   build   生产打包（输出 build/linux-amd64/，含二进制/desktop/deb/rpm/PKGBUILD）
+  install 构建并安装到当前用户（~/.local/my-aur-helper.app），替换旧版桌面入口
+  package 构建并用 makepkg 生成 Arch Linux 安装包
   test    运行全部测试
   check   格式检查 + go vet + 测试
   clean   清理 build/ 与 .mygo/ 产物
@@ -110,6 +115,20 @@ cmd_build() {
     go tool mygo build
     ok "构建完成，产物在 build/linux-amd64/"
     ls -lh build/linux-amd64/ 2>/dev/null || true
+}
+
+cmd_install() {
+    cmd_build
+    info "安装到当前用户并替换旧版桌面入口..."
+    sh "$ROOT_DIR/build/linux-amd64/install.sh"
+    ok "安装完成：~/.local/my-aur-helper.app（桌面入口已更新）"
+}
+
+cmd_package() {
+    cmd_build
+    info "使用 makepkg 生成 Arch Linux 安装包..."
+    (cd "$ROOT_DIR/build/linux-amd64" && makepkg -f)
+    ok "安装包已生成：build/linux-amd64/my-aur-helper-*.pkg.tar.zst"
 }
 
 cmd_test() {
@@ -145,11 +164,13 @@ cmd_clean() {
 }
 
 case "${1:-dev}" in
-    dev)   cmd_dev ;;
-    build) cmd_build ;;
-    test)  cmd_test ;;
-    check) cmd_check ;;
-    clean) cmd_clean ;;
+    dev)     cmd_dev ;;
+    build)   cmd_build ;;
+    install) cmd_install ;;
+    package) cmd_package ;;
+    test)    cmd_test ;;
+    check)   cmd_check ;;
+    clean)   cmd_clean ;;
     help|-h|--help) usage ;;
     *)
         err "未知命令: $1"
