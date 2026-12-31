@@ -410,3 +410,62 @@ func TestStatusBarHidesCancelAndColumnsMatchLegacy(t *testing.T) {
 		t.Fatalf("存在响应式写入违规: %v", w)
 	}
 }
+
+// TestColumnsAutoWidthAndDetailDialog 校验列表固定列（复选框/序号/操作）与自动列宽规则，
+// 并验证“查看详情”以弹窗形式打开。
+func TestColumnsAutoWidthAndDetailDialog(t *testing.T) {
+	sets := map[string][]ui.TableColumn{
+		"software": pkgColumns(), "backup": backupColumns(), "cache": cacheColumns(),
+		"proxy": proxyColumns(), "update": updateColumns(), "language": languageColumns(),
+		"license": licenseColumns(), "logs": logColumns(),
+	}
+	for name, cols := range sets {
+		if len(cols) == 0 {
+			t.Fatalf("%s 没有列定义", name)
+		}
+		if name != "logs" {
+			if cols[len(cols)-1].ID != "actions" || !cols[len(cols)-1].Fixed || cols[len(cols)-1].Width <= 0 {
+				t.Fatalf("%s 操作列应固定在最右侧且为固定宽度: %+v", name, cols[len(cols)-1])
+			}
+		}
+		for _, c := range cols {
+			switch c.ID {
+			case "pick", "idx", "actions":
+				if !c.Fixed || c.Width <= 0 {
+					t.Fatalf("%s 固定列 %s 应固定宽度: %+v", name, c.ID, c)
+				}
+			default:
+				if c.Fixed || c.Width != 0 || c.MinWidth <= 0 {
+					t.Fatalf("%s 自动列 %s 应共享剩余宽度并有最小宽度: %+v", name, c.ID, c)
+				}
+			}
+		}
+	}
+
+	a, _ := newTestApp(t)
+	tt := ui.NewTester(a.view, 1400, 950)
+	tt.Frame()
+	a.running.Set(true)
+	a.progress.Set(0.42)
+	tt.Frame()
+	if !tt.HasText("42%") {
+		t.Fatalf("状态栏进度条应显示百分比 42%%: %v", tt.Texts())
+	}
+	a.running.Set(false)
+	a.progress.Set(0)
+	a.router.Push("/packages")
+	tt.Frame()
+	if err := tt.Click("查看详情"); err != nil {
+		t.Fatalf("点击查看详情失败: %v", err)
+	}
+	tt.Frame()
+	if !a.pkgDetail.open.Get() || !tt.HasText("详情: alpha") || !tt.HasText("版本信息") {
+		t.Fatalf("查看详情弹窗未打开或内容缺失: %v", tt.Texts())
+	}
+	if got := a.router.Path(); got != "/packages" {
+		t.Fatalf("查看详情不应跳转页面，当前路由: %s", got)
+	}
+	if w := tt.OwnedWrites(); len(w) != 0 {
+		t.Fatalf("存在响应式写入违规: %v", w)
+	}
+}

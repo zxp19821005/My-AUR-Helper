@@ -161,11 +161,11 @@ func pkgColumns() []ui.TableColumn {
 	return []ui.TableColumn{
 		{ID: "pick", Title: "", Width: 48, Fixed: true, Align: s.Center},
 		{ID: "idx", Title: "序号", Width: 64, Fixed: true, Align: s.Center},
-		{ID: "pkgname", Title: "软件包", MinWidth: 200, Sortable: true},
-		{ID: "aur", Title: "AUR 版本", Width: 120, Sortable: true},
-		{ID: "aur_updated", Title: "AUR 最后提交", Width: 130, Align: s.Center},
-		{ID: "upstream", Title: "上游版本", Width: 120, Sortable: true},
-		{ID: "upstream_checked", Title: "上游检查日期", Width: 130, Align: s.Center},
+		{ID: "pkgname", Title: "软件包", MinWidth: 180, Sortable: true},
+		{ID: "aur", Title: "AUR 版本", MinWidth: 110, Sortable: true},
+		{ID: "aur_updated", Title: "AUR 最后提交", MinWidth: 120, Align: s.Center},
+		{ID: "upstream", Title: "上游版本", MinWidth: 110, Sortable: true},
+		{ID: "upstream_checked", Title: "上游检查日期", MinWidth: 120, Align: s.Center},
 		{ID: "actions", Title: "操作", Width: 190, Fixed: true},
 	}
 }

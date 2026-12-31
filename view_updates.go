@@ -171,11 +171,11 @@ func updateColumns() []ui.TableColumn {
 	return []ui.TableColumn{
 		{ID: "pick", Title: "", Width: 48, Fixed: true, Align: s.Center},
 		{ID: "idx", Title: "序号", Width: 64, Fixed: true, Align: s.Center},
-		{ID: "pkgname", Title: "软件包", MinWidth: 200},
-		{ID: "aur", Title: "AUR 版本", Width: 120},
-		{ID: "upstream", Title: "上游版本", Width: 120},
-		{ID: "local", Title: "本地 PKGBUILD", Width: 150},
-		{ID: "status", Title: "状态", Width: 110},
+		{ID: "pkgname", Title: "软件包", MinWidth: 180},
+		{ID: "aur", Title: "AUR 版本", MinWidth: 110},
+		{ID: "upstream", Title: "上游版本", MinWidth: 110},
+		{ID: "local", Title: "本地 PKGBUILD", MinWidth: 130},
+		{ID: "status", Title: "状态", MinWidth: 100},
 		{ID: "actions", Title: "操作", Width: 60, Fixed: true},
 	}
 }

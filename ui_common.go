@@ -74,6 +74,16 @@ func (a *app) taskBar() {
 		ui.Show(a.running, func() {
 			ui.Spinner().Style(s.Of(s.Width(16), s.Height(16)))
 			ui.ProgressBar(a.progress).Style(sBar).Label("任务进度")
+			ui.Text(func() string {
+				f := a.progress.Get()
+				if f < 0 {
+					f = 0
+				}
+				if f > 1 {
+					f = 1
+				}
+				return fmt.Sprintf("%d%%", int(f*100+0.5))
+			}).Style(s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Width(40), s.NoWrap(true)))
 		})
 		ui.Text(a.taskText).Style(s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Grow(1), s.NoWrap(true)))
 		ui.Show(a.running, func() {

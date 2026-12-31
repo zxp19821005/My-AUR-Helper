@@ -158,12 +158,12 @@ func proxyColumns() []ui.TableColumn {
 	return []ui.TableColumn{
 		{ID: "pick", Title: "", Width: 48, Fixed: true, Align: s.Center},
 		{ID: "idx", Title: "序号", Width: 64, Fixed: true, Align: s.Center},
-		{ID: "name", Title: "名称", MinWidth: 150},
-		{ID: "url", Title: "URL", MinWidth: 220},
-		{ID: "type", Title: "代理类型", Width: 90},
-		{ID: "ok", Title: "成功次数", Width: 80},
-		{ID: "fail", Title: "失败次数", Width: 80},
-		{ID: "latency", Title: "平均延迟", Width: 100},
+		{ID: "name", Title: "名称", MinWidth: 130},
+		{ID: "url", Title: "URL", MinWidth: 180},
+		{ID: "type", Title: "代理类型", MinWidth: 84},
+		{ID: "ok", Title: "成功次数", MinWidth: 76},
+		{ID: "fail", Title: "失败次数", MinWidth: 76},
+		{ID: "latency", Title: "平均延迟", MinWidth: 88},
 		{ID: "actions", Title: "操作", Width: 132, Fixed: true},
 	}
 }

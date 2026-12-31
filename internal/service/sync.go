@@ -3,12 +3,14 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"sort"
 
 	"github.com/zxp19821005/My-AUR-Helper/internal/apperr"
 	"github.com/zxp19821005/My-AUR-Helper/internal/aur"
 	"github.com/zxp19821005/My-AUR-Helper/internal/httpclient"
+	"github.com/zxp19821005/My-AUR-Helper/internal/logging"
 	"github.com/zxp19821005/My-AUR-Helper/internal/model"
 	"github.com/zxp19821005/My-AUR-Helper/internal/store"
 )
@@ -22,8 +24,17 @@ type SyncService struct {
 	UseArchive    bool
 	Username      string
 	PackagesDir   string
-	// OnProgress 可选进度回调（同步长任务）。
+	// OnProgress 可选逐包进度回调（同步长任务）。
 	OnProgress func(current, total int, pkgname, message string)
+	// OnStage 可选阶段进度回调：frac 为 0..1 的总进度，message 为阶段说明。
+	OnStage func(frac float64, message string)
+}
+
+// stage 汇报阶段进度。
+func (s *SyncService) stage(frac float64, message string) {
+	if s.OnStage != nil {
+		s.OnStage(frac, message)
+	}
 }
 
 // NewSyncService 创建同步服务并从 settings 读取批量与归档配置。
@@ -59,15 +70,36 @@ func (s *SyncService) fetchAurData(ctx context.Context, pkgnames []string) []map
 	}
 	rows, err := aur.GetPackagesInfoSmart(ctx, s.Client, pkgnames, s.BatchSize, s.BatchInterval, s.UseArchive)
 	if err != nil {
+		logging.Warnf("sync", "拉取 AUR 元数据失败：%v", err)
 		return nil
 	}
 	return rows
+}
+
+// upsertProgress 在批量写入阶段按百分比节流汇报进度与任务文字。
+func (s *SyncService) upsertProgress(done, total int, fracBase, fracSpan float64, name string) {
+	if total <= 0 {
+		return
+	}
+	last := done == total
+	step := total / 20
+	if step < 1 {
+		step = 1
+	}
+	if !last && done%step != 0 {
+		return
+	}
+	frac := fracBase + fracSpan*float64(done)/float64(total)
+	s.stage(frac, fmt.Sprintf("写入 AUR 数据 %d/%d：%s", done, total, name))
 }
 
 // upsertPkgnames 将给定包名列表批量同步写入数据库，返回结果统计。
 func (s *SyncService) upsertPkgnames(ctx context.Context, pkgnames []string) *SyncFromAurResult {
 	res := &SyncFromAurResult{}
 	sort.Strings(pkgnames)
+	total := len(pkgnames)
+	logging.Infof("sync", "开始同步 AUR 数据：共 %d 个包（归档优先=%v，批次大小=%d）", total, s.UseArchive, s.BatchSize)
+	s.stage(0.02, fmt.Sprintf("拉取 AUR 元数据（共 %d 个包）…", total))
 	rows := s.fetchAurData(ctx, pkgnames)
 	byName := make(map[string]map[string]any, len(rows))
 	for _, r := range rows {
@@ -75,28 +107,37 @@ func (s *SyncService) upsertPkgnames(ctx context.Context, pkgnames []string) *Sy
 			byName[name] = r
 		}
 	}
+	logging.Infof("sync", "AUR 元数据拉取完成：请求 %d 个包，返回 %d 条，开始写入数据库", total, len(byName))
+	s.stage(0.4, fmt.Sprintf("写入 AUR 数据（0/%d）…", total))
 	// 归档可能只返回部分包，缺失的用 RPC 单包补齐。
 	for i, name := range pkgnames {
 		if s.OnProgress != nil {
-			s.OnProgress(i+1, len(pkgnames), name, "同步 AUR 信息")
+			s.OnProgress(i+1, total, name, "同步 AUR 信息")
 		}
+		s.upsertProgress(i+1, total, 0.4, 0.6, name)
 		data, ok := byName[name]
 		if !ok {
 			res.Failed++
 			res.Errors = append(res.Errors, name+": 未获取到 AUR 数据")
+			logging.Warnf("sync", "同步软件包 %s 失败：未获取到 AUR 数据", name)
 			continue
 		}
 		created, err := s.Store.UpsertOne(name, data)
 		if err != nil {
 			res.Failed++
 			res.Errors = append(res.Errors, name+": "+err.Error())
+			logging.Warnf("sync", "同步软件包 %s 失败：%v", name, err)
 			continue
 		}
 		res.Synced++
+		action := "更新"
 		if created {
 			res.Created++
+			action = "新增"
 		}
+		logging.Debugf("sync", "同步软件包 %s 成功：%s", name, action)
 	}
+	logging.Infof("sync", "AUR 数据同步完成：共 %d 个包，成功 %d（新增 %d），失败 %d", total, res.Synced, res.Created, res.Failed)
 	return res
 }
 
@@ -112,9 +153,11 @@ func (s *SyncService) SyncFromAur(ctx context.Context) (*SyncFromAurResult, erro
 	}
 	var maintained []string
 	if s.Username != "" {
+		logging.Infof("sync", "拉取维护者 %s 名下的 AUR 包列表", s.Username)
 		packages, err := aur.FetchPackagesByUser(ctx, s.Client, s.Username)
 		if err != nil {
 			// 维护者包拉取失败时仍同步本地包，并记录失败原因。
+			logging.Warnf("sync", "维护者包拉取失败：%v，仅同步本地已登记的包", err)
 			res := s.upsertPkgnames(ctx, keysOf(local))
 			res.Failed++
 			res.Errors = append(res.Errors, "维护者包拉取失败: "+err.Error())
@@ -123,6 +166,7 @@ func (s *SyncService) SyncFromAur(ctx context.Context) (*SyncFromAurResult, erro
 		for _, p := range packages {
 			maintained = append(maintained, p.Pkgname)
 		}
+		logging.Infof("sync", "维护者 %s 名下共 %d 个包", s.Username, len(maintained))
 	}
 	return s.upsertPkgnames(ctx, store.MergePkgnames(local, maintained)), nil
 }
@@ -151,6 +195,7 @@ func (s *SyncService) SyncPackagesByMaintainer(ctx context.Context, username str
 	for _, p := range packages {
 		names = append(names, p.Pkgname)
 	}
+	logging.Infof("sync", "按维护者 %s 同步 AUR: 共 %d 个包", username, len(names))
 	return s.upsertPkgnames(ctx, names), nil
 }
 
@@ -177,6 +222,8 @@ func (s *SyncService) UpdateAurInfo(ctx context.Context, pkgnames []string) (*Up
 			targets = append(targets, sw.Pkgname)
 		}
 	}
+	logging.Infof("sync", "开始更新 AUR 信息：共 %d 个包", len(targets))
+	s.stage(0.05, fmt.Sprintf("拉取 AUR 信息（共 %d 个包）…", len(targets)))
 	rows := s.fetchAurData(ctx, targets)
 	dataByName := make(map[string]map[string]any, len(rows))
 	for _, r := range rows {
@@ -184,8 +231,10 @@ func (s *SyncService) UpdateAurInfo(ctx context.Context, pkgnames []string) (*Up
 			dataByName[name] = r
 		}
 	}
+	logging.Infof("sync", "AUR 信息拉取完成：请求 %d 个包，返回 %d 条", len(targets), len(dataByName))
 	res := &UpdateAurInfoResult{}
-	for _, name := range targets {
+	for i, name := range targets {
+		s.upsertProgress(i+1, len(targets), 0.1, 0.9, name)
 		sw, ok := byName[name]
 		if !ok {
 			continue
@@ -193,6 +242,7 @@ func (s *SyncService) UpdateAurInfo(ctx context.Context, pkgnames []string) (*Up
 		data, ok := dataByName[name]
 		if !ok {
 			_ = s.Store.MarkAurSyncError(sw.SoftwareID, "未获取到 AUR 信息")
+			logging.Warnf("sync", "更新 AUR 信息 %s 失败：未获取到 AUR 信息", name)
 			res.Failed++
 			continue
 		}
@@ -211,12 +261,15 @@ func (s *SyncService) UpdateAurInfo(ctx context.Context, pkgnames []string) (*Up
 			LastSyncError: nil,
 		}
 		if err := s.Store.UpsertAurInfo(info); err != nil {
+			logging.Warnf("sync", "更新 AUR 信息 %s 失败：%v", name, err)
 			res.Failed++
 			continue
 		}
 		_ = s.Store.RecomputeOutdatedFromAur(sw.SoftwareID, info.AurVersion, flagged, sw.Pkgname)
 		res.Updated++
+		logging.Debugf("sync", "更新 AUR 信息 %s 成功：版本 %s", name, optLogStr(info.AurVersion))
 	}
+	logging.Infof("sync", "AUR 信息更新完成：共 %d 个包，成功 %d，失败 %d", len(targets), res.Updated, res.Failed)
 	return res, nil
 }
 
@@ -238,4 +291,11 @@ func (s *SyncService) ImportAurPackage(ctx context.Context, pkgname string) (boo
 		return false, apperr.Newf(apperr.CodePackageNotFound, "AUR 未找到包 '%s'", pkgname)
 	}
 	return s.Store.UpsertOne(pkgname, data)
+}
+
+func optLogStr(p *string) string {
+	if p == nil || *p == "" {
+		return "-"
+	}
+	return *p
 }

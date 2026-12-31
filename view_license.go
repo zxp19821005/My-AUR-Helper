@@ -149,8 +149,8 @@ func (p *licensePage) renderToolbar() {
 func licenseColumns() []ui.TableColumn {
 	return []ui.TableColumn{
 		{ID: "idx", Title: "序号", Width: 64, Fixed: true, Align: s.Center},
-		{ID: "spdx", Title: "SPDX ID", Width: 220, Sortable: true},
-		{ID: "name", Title: "全名", MinWidth: 320, Sortable: true},
+		{ID: "spdx", Title: "SPDX ID", MinWidth: 160, Sortable: true},
+		{ID: "name", Title: "全名", MinWidth: 220, Sortable: true},
 		{ID: "actions", Title: "操作", Width: 76, Fixed: true},
 	}
 }

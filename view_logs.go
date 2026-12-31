@@ -139,10 +139,10 @@ func (p *logsPage) renderToolbar() {
 func logColumns() []ui.TableColumn {
 	return []ui.TableColumn{
 		{ID: "idx", Title: "序号", Width: 64, Fixed: true, Align: s.Center},
-		{ID: "time", Title: "时间", Width: 200},
-		{ID: "level", Title: "级别", Width: 80},
-		{ID: "module", Title: "模块", Width: 140},
-		{ID: "message", Title: "消息", MinWidth: 420},
+		{ID: "time", Title: "时间", MinWidth: 160},
+		{ID: "level", Title: "级别", MinWidth: 70},
+		{ID: "module", Title: "模块", MinWidth: 100},
+		{ID: "message", Title: "消息", MinWidth: 300},
 	}
 }
 

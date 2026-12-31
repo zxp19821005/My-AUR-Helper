@@ -61,19 +61,20 @@ type app struct {
 	textTitle   *ui.Signal[string]
 	textContent *ui.Signal[string]
 
-	dashP   *dashboardPage
-	pkgP    *packagesPage
-	pkgForm *pkgFormState
-	detailP *detailPage
-	updP    *updatesPage
-	backupP *backupPage
-	cacheP  *cachePage
-	proxyP  *proxyPage
-	setP    *settingsPage
-	licP    *licensePage
-	langP   *languagePage
-	logP    *logsPage
-	toolsP  *toolsPage
+	dashP     *dashboardPage
+	pkgP      *packagesPage
+	pkgForm   *pkgFormState
+	pkgDetail *pkgDetailState
+	detailP   *detailPage
+	updP      *updatesPage
+	backupP   *backupPage
+	cacheP    *cachePage
+	proxyP    *proxyPage
+	setP      *settingsPage
+	licP      *licensePage
+	langP     *languagePage
+	logP      *logsPage
+	toolsP    *toolsPage
 }
 
 // newApp 组装服务与页面状态；缓存管理器可为 nil（测试时禁用缓存）。
@@ -110,6 +111,7 @@ func newApp(st *store.Store, dbPath string, cacheMgr *cache.Manager) *app {
 	a.dashP = newDashboardPage(a)
 	a.pkgP = newPackagesPage(a)
 	a.pkgForm = newPkgForm(a)
+	a.pkgDetail = newPkgDetailState(a)
 	a.detailP = newDetailPage(a)
 	a.updP = newUpdatesPage(a)
 	a.backupP = newBackupPage(a)
@@ -194,6 +196,7 @@ func (a *app) view() {
 	})
 	a.renderDialogs()
 	a.pkgForm.render()
+	a.pkgDetail.render()
 }
 
 // renderDialogs 渲染全局确认/输入/文本对话框。
@@ -237,6 +240,14 @@ func (a *app) startTask(c *ui.Context, title string, work func(ctx context.Conte
 			a.reloadRoute(path)
 		})
 	}()
+}
+
+// withSyncStages 将同步服务的阶段进度回调绑定到任务的 report，返回清理函数。
+func (a *app) withSyncStages(report func(msg string, frac float64)) func() {
+	a.syncSvc.OnStage = func(frac float64, msg string) {
+		report(msg, frac)
+	}
+	return func() { a.syncSvc.OnStage = nil }
 }
 
 // stopTask 取消正在运行的任务。

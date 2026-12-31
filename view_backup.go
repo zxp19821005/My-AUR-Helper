@@ -144,11 +144,11 @@ func backupColumns() []ui.TableColumn {
 	return []ui.TableColumn{
 		{ID: "pick", Title: "", Width: 48, Fixed: true, Align: s.Center},
 		{ID: "idx", Title: "序号", Width: 64, Fixed: true, Align: s.Center},
-		{ID: "pkgname", Title: "软件包", MinWidth: 180},
-		{ID: "epoch", Title: "Epoch", Width: 70},
-		{ID: "version", Title: "版本", Width: 130},
-		{ID: "pkgrel", Title: "PkgRel", Width: 80},
-		{ID: "arch", Title: "架构", Width: 90},
+		{ID: "pkgname", Title: "软件包", MinWidth: 160},
+		{ID: "epoch", Title: "Epoch", MinWidth: 70},
+		{ID: "version", Title: "版本", MinWidth: 110},
+		{ID: "pkgrel", Title: "PkgRel", MinWidth: 76},
+		{ID: "arch", Title: "架构", MinWidth: 80},
 		{ID: "subdir", Title: "子目录", MinWidth: 120},
 		{ID: "actions", Title: "操作", Width: 112, Fixed: true},
 	}

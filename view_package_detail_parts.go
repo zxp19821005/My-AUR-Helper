@@ -154,6 +154,7 @@ func (d *detailPage) renderToolbar() {
 			name := d.current
 			c := ui.Current()
 			d.a.startTask(c, "更新 AUR 信息…", func(ctx context.Context, report func(string, float64)) string {
+				defer d.a.withSyncStages(report)()
 				res, err := d.a.syncSvc.UpdateAurInfo(ctx, []string{name})
 				if err != nil {
 					return "更新失败: " + err.Error()

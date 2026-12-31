@@ -24,6 +24,7 @@ func (p *packagesPage) renderToolbar() {
 			btn(p.a, ic.RefreshCcw, "同步 AUR").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
 				c := ui.Current()
 				p.a.startTask(c, "同步 AUR 全量元数据…", func(ctx context.Context, report func(string, float64)) string {
+					defer p.a.withSyncStages(report)()
 					res, err := p.a.syncSvc.SyncFromAur(ctx)
 					if err != nil {
 						return "同步 AUR 失败: " + err.Error()
@@ -89,7 +90,7 @@ func (p *packagesPage) renderRowActions(it model.SoftwareListEntry) {
 	name := it.Pkgname
 	ui.Row().Style(sRowActions).Children(func() {
 		rowActionBtn(ic.Info, "查看详情", nil, func() {
-			p.a.router.Push("/packages/" + name)
+			p.a.pkgDetail.openDetail(name)
 		})
 		rowActionBtn(ic.Edit, "软件编辑", nil, func() {
 			p.a.pkgForm.openEdit(name, p.reload)
@@ -97,6 +98,7 @@ func (p *packagesPage) renderRowActions(it model.SoftwareListEntry) {
 		rowActionBtn(ic.RefreshCcw, "从AUR同步", func() bool { return p.a.running.Get() }, func() {
 			c := ui.Current()
 			p.a.startTask(c, "同步 AUR 信息："+name+"…", func(ctx context.Context, report func(string, float64)) string {
+				defer p.a.withSyncStages(report)()
 				res, err := p.a.syncSvc.UpdateAurInfo(ctx, []string{name})
 				if err != nil {
 					return "AUR 同步失败: " + err.Error()
