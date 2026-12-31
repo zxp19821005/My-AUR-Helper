@@ -69,6 +69,12 @@ func intField(data map[string]any, key string) *int64 {
 	case int:
 		n := int64(v)
 		return &n
+	case json.Number:
+		n, err := v.Int64()
+		if err != nil {
+			return nil
+		}
+		return &n
 	default:
 		return nil
 	}

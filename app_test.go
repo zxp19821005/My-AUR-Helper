@@ -354,7 +354,7 @@ func TestStatusBarHidesCancelAndColumnsMatchLegacy(t *testing.T) {
 	}
 	a.router.Push("/packages")
 	tt.Frame()
-	for _, want := range []string{"#", "包名", "AUR 版本", "AUR 最后提交", "上游版本", "上游检查日期", "操作"} {
+	for _, want := range []string{"序号", "软件包", "AUR 版本", "AUR 最后提交", "上游版本", "上游检查日期", "操作"} {
 		if !tt.HasText(want) {
 			t.Fatalf("软件列表缺少列 %q: %v", want, tt.Texts())
 		}
@@ -367,7 +367,7 @@ func TestStatusBarHidesCancelAndColumnsMatchLegacy(t *testing.T) {
 			t.Fatalf("软件工具栏缺少 %q: %v", want, tt.Texts())
 		}
 	}
-	for _, gone := range []string{"检查全部筛选结果", "更新 AUR 信息", "按维护者同步", "从 PKGBUILD 同步", "导入 AUR 包", "批量删除", "清空选择"} {
+	for _, gone := range []string{"检查全部筛选结果", "更新 AUR 信息", "按维护者同步", "从 PKGBUILD 同步", "从PKGBUILD同步", "导入 AUR 包", "批量删除", "清空选择"} {
 		if tt.HasText(gone) {
 			t.Fatalf("软件工具栏不应再显示 %q: %v", gone, tt.Texts())
 		}

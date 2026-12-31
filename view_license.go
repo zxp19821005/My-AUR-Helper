@@ -147,7 +147,7 @@ func (p *licensePage) renderToolbar() {
 
 func licenseColumns() []ui.TableColumn {
 	return []ui.TableColumn{
-		{ID: "idx", Title: "#", Width: 44, Fixed: true},
+		{ID: "idx", Title: "序号", Width: 44, Fixed: true},
 		{ID: "spdx", Title: "SPDX ID", Width: 220, Sortable: true},
 		{ID: "name", Title: "全名", MinWidth: 320, Sortable: true},
 		{ID: "actions", Title: "操作", Width: 76, Fixed: true},
@@ -186,7 +186,7 @@ func (p *licensePage) renderTable() {
 		}
 	}).Select(p.selected).RowHeight(34).Scrollbars(false).
 		RowLabel(func(it model.EnumLicense) string { return it.SPDXID }).
-		Label("许可证列表").Style(sTable)
+		HeaderCell(centerTableHeader).Label("许可证列表").Style(sTable)
 }
 
 func (p *licensePage) renderFooter() {

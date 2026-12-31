@@ -137,7 +137,7 @@ func (p *logsPage) renderToolbar() {
 
 func logColumns() []ui.TableColumn {
 	return []ui.TableColumn{
-		{ID: "idx", Title: "#", Width: 44, Fixed: true},
+		{ID: "idx", Title: "序号", Width: 44, Fixed: true},
 		{ID: "time", Title: "时间", Width: 200},
 		{ID: "level", Title: "级别", Width: 80},
 		{ID: "module", Title: "模块", Width: 140},
@@ -162,7 +162,7 @@ func (p *logsPage) renderTable() {
 		case 4:
 			ui.Text(it.Message).Style(s.Of(s.NoWrap(true)))
 		}
-	}).RowHeight(30).Scrollbars(false).Label("日志列表").Style(sTable)
+	}).RowHeight(30).Scrollbars(false).HeaderCell(centerTableHeader).Label("日志列表").Style(sTable)
 }
 
 func (p *logsPage) renderFooter() {

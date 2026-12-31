@@ -156,7 +156,7 @@ func (p *proxyPage) render() {
 func proxyColumns() []ui.TableColumn {
 	return []ui.TableColumn{
 		{ID: "pick", Title: "", Width: 40, Fixed: true},
-		{ID: "idx", Title: "#", Width: 44, Fixed: true},
+		{ID: "idx", Title: "序号", Width: 44, Fixed: true},
 		{ID: "name", Title: "名称", MinWidth: 150},
 		{ID: "url", Title: "URL", MinWidth: 220},
 		{ID: "type", Title: "代理类型", Width: 90},
@@ -190,12 +190,7 @@ func (p *proxyPage) renderTable() {
 	ui.Table(items, func(it model.ProxyInfo) int64 { return it.ProxyID }, proxyColumns(), func(it model.ProxyInfo, col int) {
 		switch col {
 		case 0:
-			ui.Text(func() string {
-				if p.chosen.Has(it.ProxyID) {
-					return "☑"
-				}
-				return "☐"
-			})
+			selectMark(func() bool { return p.chosen.Has(it.ProxyID) })
 		case 1:
 			ui.Text(rowNumberText(items.Get(), func(x model.ProxyInfo) int64 { return x.ProxyID },
 				it.ProxyID, p.page.Get(), p.pageSize.Get())).Style(sMuted)
@@ -217,7 +212,7 @@ func (p *proxyPage) renderTable() {
 	}).SelectMany(p.chosen).Toggles().RowHeight(34).Scrollbars(false).
 		OnActivate(func(it model.ProxyInfo) { p.openEdit(it.ProxyID) }).
 		RowLabel(func(it model.ProxyInfo) string { return it.ProxyName }).
-		Label("代理列表").Style(sTable)
+		HeaderCell(centerTableHeader).Label("代理列表").Style(sTable)
 }
 
 func (p *proxyPage) renderFooter() {

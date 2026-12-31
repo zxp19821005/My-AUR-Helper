@@ -169,8 +169,8 @@ func (p *updatesPage) renderToolbar() {
 func updateColumns() []ui.TableColumn {
 	return []ui.TableColumn{
 		{ID: "pick", Title: "", Width: 40, Fixed: true},
-		{ID: "idx", Title: "#", Width: 44, Fixed: true},
-		{ID: "pkgname", Title: "包名", MinWidth: 200},
+		{ID: "idx", Title: "序号", Width: 44, Fixed: true},
+		{ID: "pkgname", Title: "软件包", MinWidth: 200},
 		{ID: "aur", Title: "AUR 版本", Width: 120},
 		{ID: "upstream", Title: "上游版本", Width: 120},
 		{ID: "local", Title: "本地 PKGBUILD", Width: 150},
@@ -184,12 +184,7 @@ func (p *updatesPage) renderTable() {
 	ui.Table(items, func(it model.SoftwareUpdateItem) string { return it.Pkgname }, updateColumns(), func(it model.SoftwareUpdateItem, col int) {
 		switch col {
 		case 0:
-			ui.Text(func() string {
-				if p.chosen.Has(it.Pkgname) {
-					return "☑"
-				}
-				return "☐"
-			})
+			selectMark(func() bool { return p.chosen.Has(it.Pkgname) })
 		case 1:
 			ui.Text(rowNumberText(items.Get(), func(x model.SoftwareUpdateItem) string { return x.Pkgname },
 				it.Pkgname, p.page.Get(), p.pageSize.Get())).Style(sMuted)
@@ -220,7 +215,7 @@ func (p *updatesPage) renderTable() {
 		}
 	}).SelectMany(p.chosen).Toggles().RowHeight(34).Scrollbars(false).
 		RowLabel(func(it model.SoftwareUpdateItem) string { return it.Pkgname }).
-		Label("更新列表").Style(sTable)
+		HeaderCell(centerTableHeader).Label("更新列表").Style(sTable)
 }
 
 func (p *updatesPage) renderFooter() {

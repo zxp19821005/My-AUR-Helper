@@ -2,6 +2,7 @@
 package store
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/zxp19821005/My-AUR-Helper/internal/model"
@@ -236,5 +237,21 @@ func TestT164MergePkgnamesDedupsAndUnions(t *testing.T) {
 	}
 	if len(set) != 3 || !set["a"] || !set["b"] || !set["c"] {
 		t.Fatalf("并集去重异常: %v", merged)
+	}
+}
+
+// TestParseAurFieldsJsonNumber 归档路径使用 UseNumber，LastModified/OutOfDate 为 json.Number。
+func TestParseAurFieldsJsonNumber(t *testing.T) {
+	data := map[string]any{
+		"Version":      "1.0.0-1",
+		"LastModified": json.Number("1700000000"),
+		"OutOfDate":    json.Number("1700000100"),
+	}
+	f := ParseAurFields(data)
+	if f.LastMod == nil || *f.LastMod != 1700000000 {
+		t.Fatalf("LastMod 解析失败: %v", f.LastMod)
+	}
+	if f.OutOfDate == nil || !*f.OutOfDate {
+		t.Fatalf("OutOfDate 解析失败: %v", f.OutOfDate)
 	}
 }

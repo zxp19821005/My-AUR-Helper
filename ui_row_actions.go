@@ -23,8 +23,7 @@ func rowActionBtn[I ui.SVGValue](icon I, label string, disabled func() bool, on 
 		el.Disabled(disabled)
 	}
 	el.Children(func() {
-		ui.Icon(icon).Style(s.Of(s.Width(14), s.Height(14),
-			s.TextColor(buttonIconColor(buttonIconToneFor(icon, label)))))
+		buttonIcon(icon, label)
 	})
 	return el
 }
@@ -62,4 +61,19 @@ func truncateRunes(sv string, max int) string {
 	}
 	r := []rune(sv)
 	return string(r[:max]) + "…"
+}
+
+// centerTableHeader 让所有列表的表头内容居中显示（数据单元格保持原有对齐）。
+func centerTableHeader(cell ui.Element, _ int) {
+	cell.Style(s.Of(s.Justify(s.Center)))
+}
+
+// selectMark 渲染表格行首的复选框标记，字号与正文相当避免显示过小。
+func selectMark(chosen func() bool) ui.Element {
+	return ui.Text(func() string {
+		if chosen() {
+			return "☑"
+		}
+		return "☐"
+	}).Style(s.Of(s.FontSize(16), s.NoWrap(true)))
 }

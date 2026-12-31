@@ -5,13 +5,11 @@ package main
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/zxp19821005/My-AUR-Helper/internal/model"
-	"github.com/zxp19821005/My-AUR-Helper/internal/service"
 )
 
 func (p *packagesPage) renderToolbar() {
@@ -33,7 +31,7 @@ func (p *packagesPage) renderToolbar() {
 					return fmt.Sprintf("AUR 同步完成：处理 %d 条，新增 %d，失败 %d", res.Synced, res.Created, res.Failed)
 				})
 			})
-			btn(p.a, ic.Refresh, "更新上游信息").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
+			btn(p.a, ic.Search, "更新上游信息").Disabled(func() bool { return p.a.running.Get() }).OnClick(func() {
 				names := p.targets()
 				if len(names) == 0 {
 					ui.Current().Toast("没有可更新的软件包")
@@ -104,23 +102,6 @@ func (p *packagesPage) renderRowActions(it model.SoftwareListEntry) {
 					return "AUR 同步失败: " + err.Error()
 				}
 				return fmt.Sprintf("AUR 信息更新完成：成功 %d，失败 %d", res.Updated, res.Failed)
-			})
-		})
-		rowActionBtn(ic.SyncPkgbuild, "从PKGBUILD同步", func() bool { return p.a.running.Get() }, func() {
-			dir, _ := p.a.st.GetSettingValue("aur_packages_dir")
-			dir = strings.TrimSpace(dir)
-			if dir == "" {
-				ui.Current().Toast("请先在设置中配置 AUR 包文件目录")
-				return
-			}
-			c := ui.Current()
-			p.a.startTask(c, "从 PKGBUILD 同步 "+name+"…", func(ctx context.Context, report func(string, float64)) string {
-				res, err := service.SyncFromPkgbuild(p.a.st, service.ExpandPath(dir), name)
-				if err != nil {
-					return "PKGBUILD 同步失败: " + err.Error()
-				}
-				return fmt.Sprintf("PKGBUILD 同步完成：同步 %d，新增 %d，更新 %d，跳过 %d",
-					res.Synced, res.Created, res.Updated, res.Skipped)
 			})
 		})
 		rowActionBtn(ic.Search, "更新上游信息", func() bool { return p.a.running.Get() }, func() {

@@ -159,8 +159,8 @@ func (p *packagesPage) targets() []string {
 func pkgColumns() []ui.TableColumn {
 	return []ui.TableColumn{
 		{ID: "pick", Title: "", Width: 40, Fixed: true},
-		{ID: "idx", Title: "#", Width: 44, Fixed: true},
-		{ID: "pkgname", Title: "包名", MinWidth: 200, Sortable: true},
+		{ID: "idx", Title: "序号", Width: 44, Fixed: true},
+		{ID: "pkgname", Title: "软件包", MinWidth: 200, Sortable: true},
 		{ID: "aur", Title: "AUR 版本", Width: 120, Sortable: true},
 		{ID: "aur_updated", Title: "AUR 最后提交", Width: 130},
 		{ID: "upstream", Title: "上游版本", Width: 120, Sortable: true},
@@ -191,12 +191,7 @@ func (p *packagesPage) renderTable() {
 	ui.Table(pageItems, func(it model.SoftwareListEntry) string { return it.Pkgname }, pkgColumns(), func(it model.SoftwareListEntry, col int) {
 		switch col {
 		case 0:
-			ui.Text(func() string {
-				if p.chosen.Has(it.Pkgname) {
-					return "☑"
-				}
-				return "☐"
-			})
+			selectMark(func() bool { return p.chosen.Has(it.Pkgname) })
 		case 1:
 			ui.Text(rowNumberText(pageItems.Get(), func(x model.SoftwareListEntry) string { return x.Pkgname },
 				it.Pkgname, p.page.Get(), p.pageSize.Get())).Style(sMuted)
@@ -221,7 +216,7 @@ func (p *packagesPage) renderTable() {
 		OnActivate(func(it model.SoftwareListEntry) {
 			p.a.router.Push("/packages/" + it.Pkgname)
 		}).RowLabel(func(it model.SoftwareListEntry) string { return it.Pkgname }).
-		Label("软件列表").Style(sTable)
+		HeaderCell(centerTableHeader).Label("软件列表").Style(sTable)
 }
 
 func (p *packagesPage) renderFooter() {

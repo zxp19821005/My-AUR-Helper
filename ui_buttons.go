@@ -56,7 +56,14 @@ func primaryBtn[V ui.StringValue, I ui.SVGValue](a *app, icon I, label V) ui.Ele
 	return makeButton(a, icon, label, true)
 }
 
+// buttonIcon 生成按钮内的语义着色图标：14×14 与表格行操作图标保持一致。
+func buttonIcon[I ui.SVGValue](icon I, label string) ui.Element {
+	return ui.Icon(icon).Style(s.Of(s.Width(14), s.Height(14),
+		s.TextColor(buttonIconColor(buttonIconToneFor(icon, label)))))
+}
+
 // makeButton 构造包含图标/文字子元素的按钮，Label/Tooltip 始终给出可访问名称。
+// 仅图标模式下按钮收紧为 24×24 的紧凑样式，与操作列图标按钮一致。
 func makeButton[V ui.StringValue, I ui.SVGValue](a *app, icon I, label V, primary bool) ui.Element {
 	var el ui.Element
 	if primary {
@@ -66,11 +73,12 @@ func makeButton[V ui.StringValue, I ui.SVGValue](a *app, icon I, label V, primar
 	}
 	el.Label(label)
 	el.Tooltip(label)
-	tone := buttonIconToneFor(icon, stringValueText(label))
+	iconLabel := stringValueText(label)
+	el.Style(s.When(func() bool { return a.btnMode.Get() == buttonModeIcon }, s.Of(
+		s.Width(24), s.Height(24), s.Padding(0), s.Gap(0))))
 	el.Children(func() {
 		ui.Show(func() bool { return showButtonIcon(a.btnMode.Get()) }, func() {
-			ui.Icon(icon).Style(s.Of(s.Width(16), s.Height(16),
-				s.TextColor(buttonIconColor(tone))))
+			buttonIcon(icon, iconLabel)
 		})
 		ui.Show(func() bool { return showButtonText(a.btnMode.Get()) }, func() {
 			ui.Text(label).Style(s.Of(s.NoWrap(true)))

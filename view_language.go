@@ -131,7 +131,7 @@ func (p *languagePage) renderToolbar() {
 
 func languageColumns() []ui.TableColumn {
 	return []ui.TableColumn{
-		{ID: "idx", Title: "#", Width: 44, Fixed: true},
+		{ID: "idx", Title: "序号", Width: 44, Fixed: true},
 		{ID: "name", Title: "名称", MinWidth: 240, Sortable: true},
 		{ID: "short", Title: "简称", Width: 160},
 		{ID: "actions", Title: "操作", Width: 76, Fixed: true},
@@ -170,7 +170,7 @@ func (p *languagePage) renderTable() {
 		}
 	}).Select(p.selected).RowHeight(34).Scrollbars(false).
 		RowLabel(func(it model.EnumProgrammingLanguage) string { return it.Name }).
-		Label("语言列表").Style(sTable)
+		HeaderCell(centerTableHeader).Label("语言列表").Style(sTable)
 }
 
 func (p *languagePage) renderFooter() {

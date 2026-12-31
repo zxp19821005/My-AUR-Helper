@@ -13,7 +13,7 @@ import (
 
 func (p *proxyPage) renderToolbar() {
 	ui.Row().Style(sRowFill).Children(func() {
-		primaryBtn(p.a, ic.TestBatch, func() string {
+		primaryBtn(p.a, ic.TestSingle, func() string {
 			if n := p.chosen.Len(); n > 0 {
 				return fmt.Sprintf("测试所选 (%d)", n)
 			}

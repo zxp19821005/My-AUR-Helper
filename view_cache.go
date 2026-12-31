@@ -116,8 +116,8 @@ func (p *cachePage) render() {
 func cacheColumns() []ui.TableColumn {
 	return []ui.TableColumn{
 		{ID: "pick", Title: "", Width: 40, Fixed: true},
-		{ID: "idx", Title: "#", Width: 44, Fixed: true},
-		{ID: "pkgname", Title: "包名", MinWidth: 180},
+		{ID: "idx", Title: "序号", Width: 44, Fixed: true},
+		{ID: "pkgname", Title: "软件包", MinWidth: 180},
 		{ID: "epoch", Title: "Epoch", Width: 70},
 		{ID: "version", Title: "版本", Width: 130},
 		{ID: "pkgrel", Title: "PkgRel", Width: 80},
@@ -132,12 +132,7 @@ func (p *cachePage) renderTable() {
 	ui.Table(items, func(it model.CacheSoftwareEntry) int64 { return it.ID }, cacheColumns(), func(it model.CacheSoftwareEntry, col int) {
 		switch col {
 		case 0:
-			ui.Text(func() string {
-				if p.chosen.Has(it.ID) {
-					return "☑"
-				}
-				return "☐"
-			})
+			selectMark(func() bool { return p.chosen.Has(it.ID) })
 		case 1:
 			ui.Text(rowNumberText(items.Get(), func(x model.CacheSoftwareEntry) int64 { return x.ID },
 				it.ID, p.page.Get(), p.pageSize.Get())).Style(sMuted)
@@ -158,7 +153,7 @@ func (p *cachePage) renderTable() {
 		}
 	}).SelectMany(p.chosen).Toggles().RowHeight(34).Scrollbars(false).
 		RowLabel(func(it model.CacheSoftwareEntry) string { return it.Filename }).
-		Label("缓存列表").Style(sTable)
+		HeaderCell(centerTableHeader).Label("缓存列表").Style(sTable)
 }
 
 func (p *cachePage) renderFooter() {
