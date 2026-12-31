@@ -29,6 +29,7 @@ type iconPack struct {
 	// 状态 / 主题
 	StatusSuccess, StatusError, StatusWarning, StatusInfo *ui.SVG
 	Sun, Moon, Loading                                    *ui.SVG
+	PanelLeftClose, PanelLeftOpen                         *ui.SVG
 }
 
 // ic 是初始化后的全局图标令牌集合。
@@ -77,6 +78,7 @@ func loadIcons() *iconPack {
 
 		StatusSuccess: parse("circle-check"), StatusError: parse("circle-x"),
 		StatusWarning: parse("triangle-alert"), StatusInfo: parse("circle-alert"),
+		PanelLeftClose: parse("panel-left-close"), PanelLeftOpen: parse("panel-left-open"),
 		Sun: parse("sun"), Moon: parse("moon"), Loading: parse("loader-circle"),
 	}
 }

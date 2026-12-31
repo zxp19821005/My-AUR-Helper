@@ -36,6 +36,10 @@ type app struct {
 	theme   *ui.Signal[string]
 	btnMode *ui.Signal[string]
 
+	tabs             *ui.Signal[[]string]
+	tabIdx           *ui.Signal[int]
+	sidebarCollapsed *ui.Signal[bool]
+
 	running  *ui.Signal[bool]
 	progress *ui.Signal[float64]
 	taskText *ui.Signal[string]
@@ -76,9 +80,11 @@ type app struct {
 func newApp(st *store.Store, dbPath string, cacheMgr *cache.Manager) *app {
 	btnMode := buttonModeBoth
 	themeKey := themeDark
+	collapsed := false
 	if st != nil {
 		btnMode = loadButtonMode(st)
 		themeKey = loadThemeSetting(st)
+		collapsed = loadSidebarCollapsed(st)
 	}
 	a := &app{
 		dbPath: dbPath, st: st, cacheMgr: cacheMgr,
@@ -91,7 +97,9 @@ func newApp(st *store.Store, dbPath string, cacheMgr *cache.Manager) *app {
 		chk:  service.NewCheckService(st),
 		page: ui.NewSignal("/"), theme: ui.NewSignal(themeKey),
 		btnMode: ui.NewSignal(btnMode),
-		running: ui.NewSignal(false), progress: ui.NewSignal(0.0), taskText: ui.NewSignal("就绪"),
+		tabs:    ui.NewSignalFunc([]string{"/"}, nil), tabIdx: ui.NewSignal(0),
+		sidebarCollapsed: ui.NewSignal(collapsed),
+		running:          ui.NewSignal(false), progress: ui.NewSignal(0.0), taskText: ui.NewSignal("就绪"),
 		confirmOpen: ui.NewSignal(false), confirmTitle: ui.NewSignal(""), confirmMsg: ui.NewSignal(""),
 		promptOpen: ui.NewSignal(false), promptTitle: ui.NewSignal(""), promptHint: ui.NewSignal(""),
 		promptValue: ui.NewSignal(""),
@@ -120,21 +128,24 @@ func newApp(st *store.Store, dbPath string, cacheMgr *cache.Manager) *app {
 func (a *app) view() {
 	applyTheme(ui.Current(), a.theme.Peek())
 	ui.Row().Style(sRoot).Children(func() {
-		ui.Column().Style(sSidebarCol).Children(func() {
-			ui.Row().Style(sBrand).Children(func() {
-				ui.Column().Style(s.Of(s.Width(32), s.Height(32), s.Align(s.Center), s.Justify(s.Center),
-					s.Background(s.Palette.Accent), s.Radius(8))).Children(func() {
-					ui.Icon(ic.Packages).Style(s.Of(s.Width(18), s.Height(18), s.TextColor(s.Palette.AccentText)))
-				})
-				ui.Column().Style(s.Of(s.Gap(0))).Children(func() {
-					ui.Text("My-AUR-Helper").Style(s.Of(s.FontSize(15), s.FontWeight(s.Bold)))
-					ui.Text("Arch AUR 管理助手").Style(sMuted)
-				})
+		ui.Column().Style(s.Dynamic(func() s.Attr {
+			if a.sidebarCollapsed.Get() {
+				return sSidebarColCollapsed
+			}
+			return sSidebarCol
+		})).Children(func() {
+			a.sidebarBrand()
+			ui.Dynamic(func() {
+				if a.sidebarCollapsed.Get() {
+					a.sidebarIcons()
+				} else {
+					a.sidebar()
+				}
 			})
-			a.sidebar()
 		})
 		a.syncPageSignal()
 		ui.Column().Style(sPage).Children(func() {
+			a.tabBar()
 			a.router.View(func(r *ui.Route) {
 				switch {
 				case r.Match("/"):

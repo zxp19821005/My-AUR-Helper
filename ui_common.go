@@ -40,74 +40,30 @@ var (
 	sDash      = s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Padding(12), s.Gap(8))
 	sDashCardV = s.Of(s.Grow(1), s.MinWidth(0), s.Padding(12), s.Gap(8), s.BorderWidth(1),
 		s.BorderColor(s.Palette.Border), s.Radius(10), s.Background(s.Palette.Surface))
-	sDashTitle  = s.Of(s.FontSize(13), s.FontWeight(s.Bold))
-	sSidebarCol = s.Of(s.Width(204), s.Height(s.Fill), s.Direction(s.Vertical), s.Gap(4),
-		s.Padding(10, 8), s.Background(s.Palette.Surface), s.BorderWidth(1),
-		s.BorderColor(s.Palette.Border))
-	sBrand = s.Of(s.Direction(s.Horizontal), s.Gap(10), s.Align(s.Center),
-		s.Padding(6, 8, 12, 8), s.Width(s.Fill))
+	sDashTitle = s.Of(s.FontSize(13), s.FontWeight(s.Bold))
 )
-
-// sidebarItem 描述侧栏导航项。
-type sidebarItem struct {
-	id, label, section string
-	icon               *ui.SVG
-}
-
-var navItems = []sidebarItem{
-	{"/", "仪表盘", "主要页面", ic.Dashboard},
-	{"/packages", "软件管理", "主要页面", ic.Packages},
-	{"/updates", "软件更新", "主要页面", ic.Updates},
-	{"/backup", "备份管理", "主要页面", ic.Backup},
-	{"/cache", "缓存管理", "主要页面", ic.Cache},
-	{"/proxy", "代理设置", "主要页面", ic.Proxy},
-	{"/settings", "设置", "工具与管理", ic.Settings},
-	{"/tools", "维护工具", "工具与管理", ic.Wrench},
-	{"/licenses", "许可证管理", "工具与管理", ic.Licenses},
-	{"/languages", "编程语言管理", "工具与管理", ic.Languages},
-	{"/logs", "日志查看", "工具与管理", ic.Logs},
-}
-
-// sidebar 渲染左侧导航（选中项与当前路由双向同步）。
-func (a *app) sidebar() {
-	ui.Sidebar(a.page, func() {
-		ui.SidebarSection("主要页面", nil, func() {
-			for _, it := range navItems {
-				if it.section == "主要页面" {
-					ui.SidebarItem(it.id, it.icon, it.label)
-				}
-			}
-		})
-		ui.SidebarSection("工具与管理", nil, func() {
-			for _, it := range navItems {
-				if it.section == "工具与管理" {
-					ui.SidebarItem(it.id, it.icon, it.label)
-				}
-			}
-		})
-	}).Style(s.Of(s.Width(s.Fill), s.Grow(1), s.Height(0))).Label("主导航")
-}
-
-func navHas(id string) bool {
-	for _, it := range navItems {
-		if it.id == id {
-			return true
-		}
-	}
-	return false
-}
 
 // syncPageSignal 在路由与侧栏选中信号之间同步，并在路由变化时刷新页面数据。
 // 使用 ui.Watch：其 apply 允许写信号（ui.Effect 只读，在其中 Set 会触发响应式图警告）。
 func (a *app) syncPageSignal() {
 	ui.Watch(a.router.Path, func(path, _ string) {
 		a.page.Set(routeBase(path))
+		a.openTab(path)
 		a.reloadRoute(path)
 	})
 	ui.Watch(a.page.Get, func(p, _ string) {
 		cur := ui.Untrack(a.router.Path)
 		if p != "" && p != routeBase(cur) {
 			a.router.Push(p)
+		}
+	})
+	ui.Watch(a.tabIdx.Get, func(idx, _ int) {
+		paths := a.tabs.Peek()
+		if idx < 0 || idx >= len(paths) {
+			return
+		}
+		if paths[idx] != ui.Untrack(a.router.Path) {
+			a.router.Push(paths[idx])
 		}
 	})
 }
