@@ -66,9 +66,11 @@ func makeButton[V ui.StringValue, I ui.SVGValue](a *app, icon I, label V, primar
 	}
 	el.Label(label)
 	el.Tooltip(label)
+	tone := buttonIconToneFor(icon, stringValueText(label))
 	el.Children(func() {
 		ui.Show(func() bool { return showButtonIcon(a.btnMode.Get()) }, func() {
-			ui.Icon(icon).Style(s.Of(s.Width(16), s.Height(16)))
+			ui.Icon(icon).Style(s.Of(s.Width(16), s.Height(16),
+				s.TextColor(buttonIconColor(tone))))
 		})
 		ui.Show(func() bool { return showButtonText(a.btnMode.Get()) }, func() {
 			ui.Text(label).Style(s.Of(s.NoWrap(true)))

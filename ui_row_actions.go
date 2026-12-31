@@ -23,7 +23,8 @@ func rowActionBtn[I ui.SVGValue](icon I, label string, disabled func() bool, on 
 		el.Disabled(disabled)
 	}
 	el.Children(func() {
-		ui.Icon(icon).Style(s.Of(s.Width(14), s.Height(14)))
+		ui.Icon(icon).Style(s.Of(s.Width(14), s.Height(14),
+			s.TextColor(buttonIconColor(buttonIconToneFor(icon, label)))))
 	})
 	return el
 }
